@@ -1,3 +1,4 @@
+import {startChatReadMeasurement} from './chatReadPerformance';
 import {chatYield,cloneChatRows,immutableChatRows,chatRowChars} from './chatCooperative';
 import {canReuseSourceCache} from './chatSourceReadBarrier';
 import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds} from './timelineReadCache';
@@ -110,33 +111,35 @@ export async function readTimelineDisplayPage(
  beforeNodeId?:string,
  trustedPageCursor=false,
 ):Promise<{rows:Message[];nextCursor?:string;hasMore:boolean}> {
+ const measurement=startChatReadMeasurement();
  const size=Math.max(1,Math.min(250,Math.floor(limit)));
- return db.transaction('r',timelineTables(),async()=>{
+ let legacy=false;
+ const result=await db.transaction('r',timelineTables(),async()=>{
   const c=await db.conversations.get(conversationId);
   if(!c)throw Error('会话不存在。');
   if(!c.activeTimelineId){
+   legacy=true;
    // Legacy conversations are kept on their proven reader until migration.
    // Read the newest indexed records first instead of materializing the
    // entire legacy conversation on every chat open.
    const boundary=beforeNodeId?await db.messages.get(beforeNodeId):undefined;
    if(beforeNodeId&&(!boundary||boundary.conversationId!==conversationId||boundary.archived))
     throw Error('目标消息不在当前有效路径。');
-   // Indexed time-range read. Read complete timestamp groups before choosing
-   // a page boundary, because the compound index has no message-id tie breaker.
+   // IndexedDB orders equal index keys by their string primary key. This
+   // is exactly legacyActiveMessages' code-unit tie ordering, unlike localeCompare.
+   // Read only enough active rows; a shared import timestamp must not force
+   // deserializing the entire conversation before its first page is shown.
    const upper=boundary?boundary.createdAt:Infinity;
    const query=db.messages.where('[conversationId+createdAt]')
-    .between([conversationId,Dexie.minKey],[conversationId,upper],false,false)
+    .between([conversationId,Dexie.minKey],[conversationId,upper],false,true)
     .reverse();
    const selected:Message[]=[];
-   let cutoff:number|undefined;
-   await query.until(m=>cutoff!==undefined&&m.createdAt<cutoff).each(m=>{
+   await query.until(()=>selected.length>size).each(m=>{
     if(m.archived)return;
     if(boundary&&(m.createdAt>boundary.createdAt||
        m.createdAt===boundary.createdAt&&m.id>=boundary.id))return;
     selected.push(m);
-    if(selected.length>size&&cutoff===undefined)cutoff=m.createdAt;
    });
-   selected.sort((a,b)=>b.createdAt-a.createdAt||b.id.localeCompare(a.id));
    const hasMore=selected.length>size;
    const page=selected.slice(0,size).reverse();
    const ids=page.filter(m=>m.role==='assistant'&&m.activeVariantId).map(m=>m.activeVariantId!);
@@ -156,7 +159,7 @@ export async function readTimelineDisplayPage(
   // chain. Walking every timeline ancestor here makes opening an old chat
   // proportional to its edit/regenerate history, even for a 36-row page.
   // Full ancestry validation remains available on timeline mutation paths.
-  const rows:ConversationPathNode[]=[];
+  const rows:ConversationPathNode[]=[],checks:ConversationPathNode[]=[];
   const seen=new Set<string>();
   let id=t.headNodeId;
   if(beforeNodeId){
@@ -169,7 +172,7 @@ export async function readTimelineDisplayPage(
     const node=await db.pathNodes.get(id);
     if(!node)throw Error('时间线路径断链。');
     nodeShape(node,c.id);
-    if(node.fingerprint!==await messageFingerprint(node.message))throw Error('不可变节点内容校验失败。');
+    checks.push(node);
     id=node.parentNodeId;
    }
    if(!trustedPageCursor&&id!==beforeNodeId)throw Error('目标消息不在当前有效路径。');
@@ -180,7 +183,7 @@ export async function readTimelineDisplayPage(
    const boundary=await db.pathNodes.get(beforeNodeId);
    if(!boundary)throw Error('时间线路径断链。');
    nodeShape(boundary,c.id);
-   if(boundary.fingerprint!==await messageFingerprint(boundary.message))throw Error('不可变节点内容校验失败。');
+   checks.push(boundary);
    id=boundary.parentNodeId;
   }
   while(id&&rows.length<size){
@@ -195,7 +198,7 @@ export async function readTimelineDisplayPage(
      if(batch.every((n,i)=>!!n&&n.id===ids[i]&&(i===ids.length-1||n.parentNodeId===ids[i+1]))){
       const verified=batch as ConversationPathNode[];
       for(const n of verified){if(seen.has(n.id))throw Error('时间线路径存在循环。');nodeShape(n,c.id);seen.add(n.id);}
-      await Dexie.waitFor(Promise.all(verified.map(async n=>{if(n.fingerprint!==await fingerprint(n.message))throw Error('不可变节点内容校验失败。');})));
+      checks.push(...verified);
       rows.push(...verified);id=verified.at(-1)!.parentNodeId;continue;
      }
     }
@@ -205,13 +208,21 @@ export async function readTimelineDisplayPage(
    const node=await db.pathNodes.get(id);
    if(!node)throw Error('时间线路径断链。');
    nodeShape(node,c.id);
-   if(node.fingerprint!==await messageFingerprint(node.message))throw Error('不可变节点内容校验失败。');
+   checks.push(node);
    rows.push(node);
    id=node.parentNodeId;
   }
+  // Hash the bounded page concurrently, preserving the transaction once.
+  // One waitFor per individual SHA digest used to spin many keepalive reads.
+  const validate=()=>Dexie.waitFor(Promise.all(checks.map(async node=>{
+   if(node.fingerprint!==await fingerprint(node.message))throw Error('不可变节点内容校验失败。');
+  })));
+  if(measurement)await measurement.validate(validate);else await validate();
   rows.reverse();
   return {rows:rows.map(n=>({...n.message,archived:false})),nextCursor:rows.length&&id?rows[0].id:undefined,hasMore:!!id};
  });
+ measurement?.finish(result.rows.length,legacy);
+ return result;
 }
 /** Read-only preview: validates the timeline owner and each visited tip, not an
  * assertion that the entire historical graph is valid. Generation verifies new nodes
