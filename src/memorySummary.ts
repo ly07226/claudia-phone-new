@@ -80,15 +80,14 @@ function autoSummaryPaused(state:import('./memorySummaryTypes').MemorySummarySta
  return !(state.autoRecoveries===undefined&&state.job?.status==='failed'&&['format','empty','interrupted','timeout','provider','stale-path'].includes(state.job.error??'')&&!['quota','auth','safety','configuration'].includes(state.job.failureKind??''));
 }
 interface Claim {job:MemorySummaryJob;turns:SummaryTurn[];inputs:string[];reviewTurns:{messages:{role:string;content:string}[]}[]}
-async function claim(scope:MemoryScope,manual:boolean):Promise<Claim|undefined>{
+async function claim(scope:MemoryScope,manual:boolean,initialized=false):Promise<Claim|undefined>{
  const budget=summaryRequestBudget((await getSummaryApi(scope).catch(()=>({config:{maxTokens:3000}}))).config);
  const initial=await db.conversations.get(scope.conversationId);
  if(!initial||(!manual&&!initial.memorySummary?.enabled))return;
- if(!initial.activeTimelineId)await db.transaction('rw',tables(),()=>ensureTimelineInTransaction(scope.conversationId));
  const prepared=await db.transaction('r',tables(),async()=>{
   if(scopeKey(await getMemoryScope(scope.conversationId))!==scopeKey(scope)){if(manual)throw Error('总结作用域已变化，请刷新后重试');return;}
   await listMemories(scope);const c=(await db.conversations.get(scope.conversationId))!,state=structuredClone(c.memorySummary??emptySummaryState());
-  const baselineTimeline=await db.timelines.get(c.activeTimelineId!);
+  const baselineTimeline=c.activeTimelineId?await db.timelines.get(c.activeTimelineId):undefined;
   const result=(claimed?:Claim,sealedStore?:import('./memoryTypes').MemoryStore)=>({base:c,baselineTimeline,state,claimed,sealedStore});
   if(summaryCapacityRecovered(c)&&state.job?.chunks===0&&!state.checkpoint?.completed.length){state.capacityBlocked=undefined;state.deferUntilPending=undefined;state.autoAttempt=undefined;state.requiresManualResume=undefined;}
   if(manual){state.requiresManualResume=undefined;state.autoRecoveries=0;}
@@ -102,6 +101,7 @@ async function claim(scope:MemoryScope,manual:boolean):Promise<Claim|undefined>{
   // A failed job is terminal for that attempt, never a permanent disable.
   // Explicit recovery resumes completed chunks; failed paid calls never retry on a new turn.
 
+  if(!c.activeTimelineId)return {initializeTimeline:true as const,base:c};
   const data=await snapshot(scope);if(!data.t?.headNodeId)throw Error('state');
   // An edited/regenerated old round is not a new completed round. Only an
   // explicit manual request may rebuild its invalidated, preserved receipt.
@@ -149,6 +149,17 @@ async function claim(scope:MemoryScope,manual:boolean):Promise<Claim|undefined>{
   return result(fits?{job,turns:group.map(x=>x.ref),inputs,reviewTurns:group}:undefined,sealedStore);
  });
  if(!prepared)return;
+ if('initializeTimeline' in prepared){
+  if(initialized)throw Error('stale-path');
+  await db.transaction('rw',tables(),async()=>{
+   const current=await db.conversations.get(scope.conversationId),base=prepared.base;
+   if(!current||current.activeTimelineId!==base.activeTimelineId||current.timelineEpoch!==base.timelineEpoch||
+    !dataEqual(current.memorySummary,base.memorySummary)||!dataEqual(current.memoryStore,base.memoryStore)||
+    scopeKey(await getMemoryScope(scope.conversationId))!==scopeKey(scope))throw Error('stale-path');
+   await ensureTimelineInTransaction(scope.conversationId);
+  });
+  return claim(scope,manual,true);
+ }
  // No model call occurs until the exact source is checked again by execute().
  // Concurrent edits or checkpoint/setting changes invalidate this preparation;
  // never overwrite a newer task or a manual memory edit with a stale clone.
