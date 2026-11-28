@@ -270,3 +270,22 @@ WebKit 二进制存在但缺少 GTK4、Graphene、Harfbuzz ICU、Manette、Hyphe
 原 `/workspace/claudia-phone` 的 tracked diff 与 porcelain 状态哈希始终分别为 `92af36ad6a5e8451ac2b136ccef87eaf08046cbdcedec20df8008e25be050a50`、`78341e682ec358fe8fa2167432e65ef91f2f132fff86f3a1b242cd7fd5047569`。未清理/覆盖其他成果。基线试验只在自己的 detached worktree，试验性 tracked harness 已恢复其 HEAD。
 
 未调用付费 API，未操作用户真实数据库；未修改 main、密钥、域名或 Production。保持 Draft。下一阶段必须完成 canonical-body 兼容迁移与可达性 GC、降低大正文冷保存/历史编辑成本，并查清两项回归失败；真实 iPhone Safari/PWA 的键盘、滚动、合成层与复杂自定义 CSS 仍需实机验收。
+
+
+## 继续开发：P0 首屏真实链路与事务争用（未作为最终交付）
+
+2026-11-28 继续在同一分支，未重置已有成果。新增首屏观察器只在测试订阅时保留样本，不记录正文、会话 ID 或持久日志；对实际点击→聊天 DOM、首条真实气泡 DOM、原生 IDB 请求/游标事件、display-page 时长、SHA 验证时长及 React commit 的 actualDuration 分别取样。React 数值是渲染工作合计，不能当成屏幕绘制时间；IDB 请求并行，其各自时长不能简单相加当总墙钟时间。
+
+确定性缺陷：旧分页将同时间戳整组消息全部读出，再用 localeCompare 排序，既违背生成路径的 code-unit 排序，也导致首屏随同时间组增长；页游标的 upper-exclusive 又漏掉同时间戳剩余消息。已先通过新反向测试复现，再改为利用 IndexedDB 同 index key 的 primary-key 排序，只读取 size+1 有效消息，保留归属、版本和来源检查。没有新缓存或更改加载提示。完整分页与生成路径一致性测试现在通过。
+
+第一次测量的 1k/5k/10k 同时间旧会话：点击→真实消息 DOM 为 115.7/188.7/267.3ms，display-page 为 41.5/103.3/174.6ms。普通已有时间线首屏本身没有这条全读路径，分别约 101.4/106.4/120.7ms。新测量与完整原始请求列表保存在本地 scratch 的 opening-stages-before.log、p0-regression.log，不用流畅新会话代表旧数据。一次 SHA/节点的事务保活改成整页并发核验；全部节点仍需哈希相符后才返回。首屏、原始召回、引用分页及快照关联选择最终 41 项通过。
+
+另一个更接近真实旧会话等待的根因：memorySummary.claim 在覆盖 messages/pathNodes/characters 等表的 rw 事务中执行全历史读取、验证、分片，阻塞 Chat.open 的读取。真实总结业务入口 + 合成大正文 + 无配置模型的并发测量，1k/5k/10k 点击到真实消息分别 889/1892/2989ms。将准备移至只读事务，另以短 rw 事务核对 timeline/head/revision、memorySummary 和 memoryStore 后提交任务；最终来源核验和记忆提交原子性仍保留。第一次改后同夹具为 447/263/307ms，复测 527/285/约300ms（完整值以后续原始日志为准）。这是本地单样本，不是真机或 p95。
+
+getMemoryScope 对现有 Daily/World 改成只读；只有创建缺失 World 根才写。分支日志先只读准备，提交前精确比较基线，避免覆盖并发手动记忆或设置。新增四个受控竞争窗口（追加、编辑、手动核心记忆、区间设置）均通过：准备被拒绝，0 外部请求、0 新回执，玩家更改保留。新增测试初版误把 listMemories 返回对象当数组，4 项 TypeError；修正测试使用 .entries 后四项全部通过，没有降低业务断言。
+
+真实总结路径及并发打开选择 19 项通过，类型检查与构建 exit 0。后续分片/正式记忆提交仍保留原子原文校验，其中仍可能有长写事务；不能把本次准备阶段改进说成所有后台竞争已解决。
+
+原两项回归中，raw-history 的确遗漏“较早的身体状态应先确认”提示约束，已补回语义规则并原样运行原断言通过。Story 的历史 navigation/context destroyed 仍缺原始证据；已新增只读文档/HTTP/Vite reload 追踪，未捕获吞掉原错误、未删除断言。继续完整运行以获取证据。
+
+P1 正文单份化、可达性回收及长写事务仍在后续开发范围。本小节不是最终验收或合并授权。

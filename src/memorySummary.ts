@@ -1,3 +1,4 @@
+import {dataEqual} from './dataEqual';
 import {setAutomationPreflight} from './automationRequests';
 import {enqueueAutomation,automationStatus} from './automationQueue';
 import {chatYield} from './chatCooperative';
@@ -10,7 +11,7 @@ import {classifySummaryError} from './memorySummaryErrors';
 import {describeReplyFailure} from './replyFailure';
 import {activeMessages} from './messagePath';
 import {db} from './store';
-import {getMemoryScope,listMemories,listMemoryRevisions,createMemories,sealMemorySummaryForks,visibleSummaryReceipts} from './memoryStore';
+import {getMemoryScope,listMemories,listMemoryRevisions,createMemories,sealMemorySummaryForks,prepareMemorySummaryForks,visibleSummaryReceipts} from './memoryStore';
 import {timelineTables,ensureTimelineInTransaction,nodesForHead} from './timelines';
 import {visibleMessage} from './messageBubbles';
 import {summaryDuplicateIndex} from './memorySummaryQuality';
@@ -81,12 +82,17 @@ function autoSummaryPaused(state:import('./memorySummaryTypes').MemorySummarySta
 interface Claim {job:MemorySummaryJob;turns:SummaryTurn[];inputs:string[];reviewTurns:{messages:{role:string;content:string}[]}[]}
 async function claim(scope:MemoryScope,manual:boolean):Promise<Claim|undefined>{
  const budget=summaryRequestBudget((await getSummaryApi(scope).catch(()=>({config:{maxTokens:3000}}))).config);
- return db.transaction('rw',tables(),async()=>{
+ const initial=await db.conversations.get(scope.conversationId);
+ if(!initial||(!manual&&!initial.memorySummary?.enabled))return;
+ if(!initial.activeTimelineId)await db.transaction('rw',tables(),()=>ensureTimelineInTransaction(scope.conversationId));
+ const prepared=await db.transaction('r',tables(),async()=>{
   if(scopeKey(await getMemoryScope(scope.conversationId))!==scopeKey(scope)){if(manual)throw Error('总结作用域已变化，请刷新后重试');return;}
   await listMemories(scope);const c=(await db.conversations.get(scope.conversationId))!,state=structuredClone(c.memorySummary??emptySummaryState());
+  const baselineTimeline=await db.timelines.get(c.activeTimelineId!);
+  const result=(claimed?:Claim,sealedStore?:import('./memoryTypes').MemoryStore)=>({base:c,baselineTimeline,state,claimed,sealedStore});
   if(summaryCapacityRecovered(c)&&state.job?.chunks===0&&!state.checkpoint?.completed.length){state.capacityBlocked=undefined;state.deferUntilPending=undefined;state.autoAttempt=undefined;state.requiresManualResume=undefined;}
   if(manual){state.requiresManualResume=undefined;state.autoRecoveries=0;}
-  if(state.job?.status==='running'){if(Date.now()<state.job.leaseUntil)return;if(!manual){state.job={...state.job,status:'failed',error:'interrupted',finishedAt:Date.now()};state.requiresManualResume=false;await db.conversations.update(c.id,{memorySummary:state});return;}}
+  if(state.job?.status==='running'){if(Date.now()<state.job.leaseUntil)return;if(!manual){state.job={...state.job,status:'failed',error:'interrupted',finishedAt:Date.now()};state.requiresManualResume=false;return result();}}
   if(!manual&&!state.enabled)return;
   if(!manual&&state.job?.status==='failed'&&Date.now()-(state.job.finishedAt??state.job.startedAt)<30*60*1000)return;
   if(!manual&&state.requiresManualResume&&state.job?.status==='failed'&&!['format','empty','interrupted','timeout','provider','stale-path'].includes(state.job.error??''))return;
@@ -96,14 +102,14 @@ async function claim(scope:MemoryScope,manual:boolean):Promise<Claim|undefined>{
   // A failed job is terminal for that attempt, never a permanent disable.
   // Explicit recovery resumes completed chunks; failed paid calls never retry on a new turn.
 
-  const data=await snapshot(scope,true);if(!data.t?.headNodeId)throw Error('state');
+  const data=await snapshot(scope);if(!data.t?.headNodeId)throw Error('state');
   // An edited/regenerated old round is not a new completed round. Only an
   // explicit manual request may rebuild its invalidated, preserved receipt.
   if(!manual)data.turns=data.turns.filter(t=>!data.coveredAssistantIds.has(t.ref.assistantId));
   // Legacy pending-count backoff is obsolete; new turns must not be a recovery prerequisite.
   if(state.deferUntilPending!==undefined){state.deferUntilPending=undefined;state.autoAttempt=undefined;}
   if(!data.turns.length||(!manual&&data.turns.length<state.interval&&!state.checkpoint))return;
-  await sealMemorySummaryForks(scope);
+  const sealedStore=await prepareMemorySummaryForks(scope);
   const full=summaryCapacityFull(c);if(full)state.capacityBlocked=summaryCapacityKey(c);
   // The user interval is a task, never an API-size cap. Resume the exact old
   // source prefix before starting a new interval, including legacy checkpoints.
@@ -139,8 +145,21 @@ async function claim(scope:MemoryScope,manual:boolean):Promise<Claim|undefined>{
    state.autoAttempt=undefined;
   }
   if(memoryTokenCost(JSON.stringify({...c,memorySummary:state}))>14*1024*1024)throw Error('capacity');
-  state.job=job;await db.conversations.update(c.id,{memorySummary:state});
-  return fits?{job,turns:group.map(x=>x.ref),inputs,reviewTurns:group}:undefined;
+  state.job=job;
+  return result(fits?{job,turns:group.map(x=>x.ref),inputs,reviewTurns:group}:undefined,sealedStore);
+ });
+ if(!prepared)return;
+ // No model call occurs until the exact source is checked again by execute().
+ // Concurrent edits or checkpoint/setting changes invalidate this preparation;
+ // never overwrite a newer task or a manual memory edit with a stale clone.
+ return db.transaction('rw',tables(),async()=>{
+  const current=await db.conversations.get(scope.conversationId),base=prepared.base;
+  const timeline=current?.activeTimelineId?await db.timelines.get(current.activeTimelineId):undefined;
+  if(!current||current.activeTimelineId!==base.activeTimelineId||current.timelineEpoch!==base.timelineEpoch||
+   !dataEqual(timeline,prepared.baselineTimeline)||!dataEqual(current.memorySummary,base.memorySummary)||!dataEqual(current.memoryStore,base.memoryStore)||
+   scopeKey(await getMemoryScope(scope.conversationId))!==scopeKey(scope))throw Error('stale-path');
+  await db.conversations.update(current.id,{memorySummary:prepared.state,...(prepared.sealedStore?{memoryStore:prepared.sealedStore}:{})});
+  return prepared.claimed;
  });
 }
 async function fail(job:MemorySummaryJob,error:SummaryFailure,diagnostic?:SummaryDiagnostic,decision?:ReturnType<typeof classifySummaryError>,manual=false){
