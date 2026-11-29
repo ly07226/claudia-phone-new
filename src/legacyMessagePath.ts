@@ -2,10 +2,10 @@ import Dexie from 'dexie';
 import {chatYield} from './chatCooperative';
 import { db } from "./store";
 import type { Message, MessageVariant } from "./chatTypes";
-export async function legacyActiveMessages(
+export async function readLegacyProjection(
   conversationId: string,
   beforeId?: string,
-): Promise<Message[]> {
+): Promise<{messages:Message[];variants:Map<string,MessageVariant>}> {
   return db.transaction('r',[db.messages,db.messageVariants],async()=>{
   // Read the indexed projection metadata first. Hydrating a cursor one row at
   // a time serializes every shared-body request and also reads archived text.
@@ -34,11 +34,14 @@ export async function legacyActiveMessages(
   const byId = new Map(
     variants.filter((v): v is MessageVariant => !!v).map((v) => [v.id, v]),
   );
-  return selected.map((m) => {
+  const messages=selected.map((m) => {
     const v = m.activeVariantId ? byId.get(m.activeVariantId) : undefined;
     return v && v.conversationId === conversationId && v.messageId === m.id
       ? { ...m, content: v.content, userEdited: v.userEdited }
       : m;
   });
+  return {messages,variants:byId};
   });
 }
+/** Public callers retain the original detached message-array interface. */
+export async function legacyActiveMessages(conversationId:string,beforeId?:string):Promise<Message[]>{return (await readLegacyProjection(conversationId,beforeId)).messages;}

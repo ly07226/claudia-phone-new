@@ -11309,5 +11309,402 @@
       "real iPhone/WebKit not verified",
       "50k graph GC cap; retained accessible history is never garbage"
     ]
+  },
+  "variantReadFollowup": {
+    "runtimeParent": "260ea0be20b01db0add85f5058ddef69f295e5c5",
+    "status": "in-progress-not-final",
+    "measurements": "real queueUserMessage + synthetic PhoneDB, not UI timing or real iPhone",
+    "unversionedDiagnostic": [
+      {
+        "count": 1000,
+        "totalMs": 247,
+        "bodyMs": 58.899999998509884,
+        "bodyRows": 1000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 13.700000002980232,
+            "lastAt": 13.700000002980232,
+            "requestMs": 0.30000000074505806
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 1001,
+            "firstAt": 14,
+            "lastAt": 28.100000001490116,
+            "requestMs": 0.19999999925494194
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 1002,
+            "firstAt": 134.5,
+            "lastAt": 150.30000000074506,
+            "requestMs": 0.7999999970197678
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 224.90000000223517,
+            "lastAt": 224.90000000223517,
+            "requestMs": 4
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 233.30000000074506,
+            "lastAt": 247.5,
+            "requestMs": 0.3999999985098839
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 247.40000000223517,
+            "lastAt": 247.40000000223517,
+            "requestMs": 11.400000002235174
+          }
+        },
+        "stored": 1001
+      },
+      {
+        "count": 5000,
+        "totalMs": 987.8999999985099,
+        "bodyMs": 231.30000000447035,
+        "bodyRows": 5000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 6.100000001490116,
+            "lastAt": 6.100000001490116,
+            "requestMs": 0.5
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 5001,
+            "firstAt": 6.399999998509884,
+            "lastAt": 66.80000000074506,
+            "requestMs": 0.19999999925494194
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 5002,
+            "firstAt": 522.1000000014901,
+            "lastAt": 593.3000000007451,
+            "requestMs": 0.4000000022351742
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 943.3000000007451,
+            "lastAt": 943.3000000007451,
+            "requestMs": 0.30000000074505806
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 948.3999999985099,
+            "lastAt": 988.5,
+            "requestMs": 0.7999999970197678
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 988.3999999985099,
+            "lastAt": 988.3999999985099,
+            "requestMs": 37.5
+          }
+        },
+        "stored": 5001
+      },
+      {
+        "count": 10000,
+        "totalMs": 1842.5,
+        "bodyMs": 506.1999999843538,
+        "bodyRows": 10000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 6.400000002235174,
+            "lastAt": 6.400000002235174,
+            "requestMs": 0.6000000014901161
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 10001,
+            "firstAt": 6.700000002980232,
+            "lastAt": 116,
+            "requestMs": 0.10000000149011612
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 10002,
+            "firstAt": 917.7000000029802,
+            "lastAt": 1079.1000000014901,
+            "requestMs": 0.30000000074505806
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 1793.800000000745,
+            "lastAt": 1793.800000000745,
+            "requestMs": 0.30000000074505806
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 1802.1000000014901,
+            "lastAt": 1843.6000000014901,
+            "requestMs": 1.6000000014901161
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 1843,
+            "lastAt": 1843,
+            "requestMs": 37.79999999701977
+          }
+        },
+        "stored": 10001
+      }
+    ],
+    "versionedBeforeFailure": [
+      {
+        "count": 10000,
+        "variantMs": 620.0999999977648,
+        "variantRows": 10000,
+        "totalMs": 2421.900000002235,
+        "bodyMs": 465.99999998509884,
+        "bodyRows": 10000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 12.5,
+            "lastAt": 12.5,
+            "requestMs": 1
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 10001,
+            "firstAt": 12.900000002235174,
+            "lastAt": 164.80000000074506,
+            "requestMs": 0.30000000074505806
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 10002,
+            "firstAt": 955.1000000014901,
+            "lastAt": 1068.4000000022352,
+            "requestMs": 5.699999999254942
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 2371.800000000745,
+            "lastAt": 2371.800000000745,
+            "requestMs": 0.30000000074505806
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 2383.400000002235,
+            "lastAt": 2422.7000000029802,
+            "requestMs": 1.4000000022351742
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 2422.300000000745,
+            "lastAt": 2422.300000000745,
+            "requestMs": 35.099999997764826
+          }
+        },
+        "stored": 10001
+      }
+    ],
+    "versionedAfterFrozen": [
+      {
+        "count": 1000,
+        "variantMs": 22.30000000447035,
+        "variantRows": 500,
+        "totalMs": 256.69999999552965,
+        "bodyMs": 55.399999998509884,
+        "bodyRows": 1000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 8.699999995529652,
+            "lastAt": 8.699999995529652,
+            "requestMs": 0.19999999552965164
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 1001,
+            "firstAt": 8.899999998509884,
+            "lastAt": 21.899999998509884,
+            "requestMs": 0.10000000149011612
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 1002,
+            "firstAt": 120.89999999850988,
+            "lastAt": 157.5,
+            "requestMs": 6.399999998509884
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 242.10000000149012,
+            "lastAt": 242.10000000149012,
+            "requestMs": 0.20000000298023224
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 248,
+            "lastAt": 257.1000000014901,
+            "requestMs": 0.5000000074505806
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 257.1000000014901,
+            "lastAt": 257.1000000014901,
+            "requestMs": 7
+          }
+        },
+        "stored": 1001
+      },
+      {
+        "count": 5000,
+        "variantMs": 130.39999999850988,
+        "variantRows": 2500,
+        "totalMs": 1193,
+        "bodyMs": 286.9000000283122,
+        "bodyRows": 5000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 18.799999997019768,
+            "lastAt": 18.799999997019768,
+            "requestMs": 0.6000000014901161
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 5001,
+            "firstAt": 19.299999997019768,
+            "lastAt": 89.5,
+            "requestMs": 0.29999999701976776
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 5002,
+            "firstAt": 523.6999999955297,
+            "lastAt": 586.0999999940395,
+            "requestMs": 0.29999999701976776
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 1144.0999999940395,
+            "lastAt": 1144.0999999940395,
+            "requestMs": 0.5999999940395355
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 1154.8999999985099,
+            "lastAt": 1193.8999999985099,
+            "requestMs": 5.100000001490116
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 1193.5,
+            "lastAt": 1193.5,
+            "requestMs": 34.900000005960464
+          }
+        },
+        "stored": 5001
+      },
+      {
+        "count": 10000,
+        "variantMs": 273.79999999701977,
+        "variantRows": 5000,
+        "totalMs": 2031.4000000059605,
+        "bodyMs": 477.50000001490116,
+        "bodyRows": 10000,
+        "groups": {
+          "pathNodes:conversationId:count": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 8.900000005960464,
+            "lastAt": 8.900000005960464,
+            "requestMs": 0.7000000029802322
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:openKeyCursor": {
+            "calls": 1,
+            "events": 10001,
+            "firstAt": 9.200000002980232,
+            "lastAt": 125.20000000298023,
+            "requestMs": 0.20000000298023224
+          },
+          "messages:conversationId:openCursor": {
+            "calls": 1,
+            "events": 10002,
+            "firstAt": 906,
+            "lastAt": 1044.5,
+            "requestMs": 0.5
+          },
+          "pathNodes:[conversationId+parentNodeId+fingerprint]:getAll": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 1980.1000000014901,
+            "lastAt": 1980.1000000014901,
+            "requestMs": 0.29999999701976776
+          },
+          "messages:conversationId:count": {
+            "calls": 2,
+            "events": 2,
+            "firstAt": 1987.4000000059605,
+            "lastAt": 2032.3000000044703,
+            "requestMs": 1.3000000044703484
+          },
+          "conversations:characterId:openCursor": {
+            "calls": 1,
+            "events": 1,
+            "firstAt": 2032,
+            "lastAt": 2032,
+            "requestMs": 42.399999998509884
+          }
+        },
+        "stored": 10001
+      }
+    ],
+    "validation": {
+      "full": {
+        "startTime": "2026-11-29T01:23:35.806Z",
+        "duration": 789870.6259999999,
+        "expected": 532,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "extended": {
+        "startTime": "2026-11-29T01:36:46.936Z",
+        "duration": 124477.182,
+        "expected": 117,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "distinctPassed": 649,
+    "benchmarkPassedSeparately": 3,
+    "coldComplexity": "still O(N); not final acceptance"
   }
 }

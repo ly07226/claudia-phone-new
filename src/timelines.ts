@@ -6,8 +6,8 @@ import {rememberPath} from './pathProvenance';
 import {dataEqual} from './dataEqual';
 import Dexie from "dexie";
 import { db } from "./store";
-import { legacyActiveMessages } from "./legacyMessagePath";
-import type { Conversation, ConversationPathNode, MemoryTimeline, Message } from "./chatTypes";
+import { readLegacyProjection,legacyActiveMessages } from "./legacyMessagePath";
+import type { Conversation, ConversationPathNode, MemoryTimeline, Message, MessageVariant } from "./chatTypes";
 import { cancelGeneration } from "./messageOperations";
 export const timelineTables = () => [db.conversations, db.messages, db.messageVariants, db.timelines, db.pathNodes];
 export const timelineSpace = (c: Conversation) => c.mode === "daily" ? "daily" : `world:${c.worldId}`;
@@ -238,11 +238,15 @@ function sameStoredMessage(a:Message,b:Message){
  const normalized=(m:Message)=>Object.fromEntries(Object.entries({...m,archived:false}).filter(([,value])=>value!==undefined));
  return dataEqual(normalized(a),normalized(b));
 }
-async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPathNode[]=[]){
+async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPathNode[]=[],knownVariants?:Map<string,MessageVariant>){
  const byMessage=new Map(prior.map(n=>[n.messageId,n]));
  const equal=sameStoredMessage;
  const fingerprints=await batches(messages,async m=>{const old=byMessage.get(m.id);return old&&equal(old.message,m)?old.fingerprint:messageFingerprint(m);});
- const selected=messages.filter(m=>m.activeVariantId);const variants=await db.messageVariants.bulkGet(selected.map(m=>m.activeVariantId!));selected.forEach((m,i)=>{const v=variants[i];if(!v||v.conversationId!==c.id||v.messageId!==m.id)throw Error('消息版本引用缺失或跨会话。');});
+ const selected=messages.filter(m=>m.activeVariantId),byVariant=knownVariants??new Map<string,MessageVariant>();
+ // Reuse source values already read under this SAME locked projection transaction.
+ // Missing rows still use the normal read and all ownership checks remain below.
+ const missing=selected.filter(m=>!byVariant.has(m.activeVariantId!));if(missing.length){const loaded=await db.messageVariants.bulkGet(missing.map(m=>m.activeVariantId!));loaded.forEach(v=>{if(v)byVariant.set(v.id,v);});}
+ selected.forEach(m=>{const v=byVariant.get(m.activeVariantId!);if(!v||v.conversationId!==c.id||v.messageId!==m.id)throw Error('消息版本引用缺失或跨会话。');});
  let candidates:Map<string,ConversationPathNode|string>|undefined,loaded=false,lookups=0;const key=(parent:string,fingerprint:string)=>JSON.stringify([parent,fingerprint]);
  const fresh:ConversationPathNode[]=[],created:ConversationPathNode[]=[];let parent='';
  let deadline=performance.now()+6;for(let i=0;i<messages.length;i++){if(i%128===0&&performance.now()>=deadline){await chatYield();deadline=performance.now()+6;}
@@ -293,7 +297,8 @@ async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
 export async function ensureTimelineInTransaction(id:string) {
   const c=await db.conversations.get(id);if(!c)throw Error("会话不存在。");
   if(c.activeTimelineId){const t=await db.timelines.get(c.activeTimelineId);if(!t)throw Error("当前时间线缺失。");assertOwner(c,t);return t;}
-  const t:MemoryTimeline={id:crypto.randomUUID(),conversationId:id,characterId:c.characterId,spaceId:timelineSpace(c),worldId:c.worldId,epoch:c.timelineEpoch??0,headNodeId:(await buildNodes(c,await legacyActiveMessages(id))).headNodeId,revision:0,createdAt:Date.now(),status:"live",reason:"legacy-root"};
+  const projection=await readLegacyProjection(id);
+  const t:MemoryTimeline={id:crypto.randomUUID(),conversationId:id,characterId:c.characterId,spaceId:timelineSpace(c),worldId:c.worldId,epoch:c.timelineEpoch??0,headNodeId:(await buildNodes(c,projection.messages,[],projection.variants)).headNodeId,revision:0,createdAt:Date.now(),status:"live",reason:"legacy-root"};
   await db.timelines.add(t);await db.conversations.update(id,{activeTimelineId:t.id,timelineEpoch:t.epoch});return t;
 }
 export async function getCurrentTimeline(id:string) {return db.transaction("rw",timelineTables(),async()=>await ensureTimelineInTransaction(id));}
@@ -318,7 +323,7 @@ async function updateContactPreview(id:string,t:MemoryTimeline){
 export async function commitTimelineProjection(id:string,reason:MemoryTimeline["reason"],detached=false) {
   const current=await ensureTimelineInTransaction(id),c=(await db.conversations.get(id))!;
   if(reason==='append'&&!detached){const fast=await tryAppendProjection(c,current);if(fast){await updateContactPreview(id,fast);return fast;}}
-  const old=await nodesForHead(id,current.headNodeId,true),messages=await legacyActiveMessages(id),built=await buildNodes(c,messages,old),headNodeId=built.headNodeId;
+  const old=await nodesForHead(id,current.headNodeId,true),projection=await readLegacyProjection(id),messages=projection.messages,built=await buildNodes(c,messages,old,projection.variants),headNodeId=built.headNodeId;
   if(headNodeId===current.headNodeId){cacheVerifiedTimeline(id,await immutableChatRows(built.nodes),{timelineId:current.id,head:headNodeId,storedCount:await db.messages.where('conversationId').equals(id).count()});await updateContactPreview(id,current);return current;}
   const fresh=await immutableChatRows(built.nodes);let prefix=0;while(prefix<old.length&&prefix<fresh.length&&old[prefix].id===fresh[prefix].id)prefix++;
   if(reason==="append"&&prefix===old.length){const next={...current,headNodeId,revision:current.revision+1};await db.timelines.put(next);cacheVerifiedTimeline(id,fresh,{timelineId:next.id,head:headNodeId,storedCount:await db.messages.where('conversationId').equals(id).count()});await updateContactPreview(id,next);return next;}
