@@ -1,4 +1,4 @@
-import {readSnapshotPreview} from './snapshotPreview';
+import {readSnapshotHeaders,readSnapshotHeaderPreview,type SnapshotHeader} from './snapshotPreview';
 import {MessagePopover,type MessageSelection} from './MessagePopover';
 import {messageBubbles,partKey,visibleContent,type BubblePart} from './messageBubbles';
 import {quotedMessage,quoteShape,quoteSummary} from './messageReferences';
@@ -12,7 +12,6 @@ import { ChevronLeft, ChevronRight, X, UserRound } from "lucide-react";
 import type {
   Message,
   MessageVariant,
-  ConversationSnapshot,
   MessageRevision,
 } from "./chatTypes";
 import { useBubbleReveal } from "./useBubbleReveal";
@@ -569,7 +568,7 @@ export function SnapshotTools({
   onClose: () => void;
   onRefresh: () => Promise<void>;
 }) {
-  const [rows, setRows] = useState<ConversationSnapshot[]>([]);
+  const [rows, setRows] = useState<SnapshotHeader[]>([]);
   const [error, setError] = useState("");
   const [limit, setLimit] = useState(30);
   const [view, setView] = useState<string | null>(null);
@@ -578,7 +577,7 @@ export function SnapshotTools({
   useEffect(()=>{
     let active=true;setPreview(null);
     const selected=rows.find(row=>row.id===view);
-    if(selected)void readSnapshotPreview(selected).then(messages=>{if(active)setPreview({id:selected.id,rows:messages});}).catch(()=>{if(active)setPreview({id:selected.id,rows:[],error:'无法读取快照来源，未修改当前聊天。'});});
+    if(selected)void readSnapshotHeaderPreview(selected).then(messages=>{if(active)setPreview({id:selected.id,rows:messages});}).catch(()=>{if(active)setPreview({id:selected.id,rows:[],error:'无法读取快照来源，未修改当前聊天。'});});
     return()=>{active=false;};
   },[view,rows]);
   const reason = {
@@ -590,12 +589,9 @@ export function SnapshotTools({
     restore: "恢复分支前",
   };
   useEffect(() => {
-    void db.conversationSnapshots
-      .where("conversationId")
-      .equals(conversationId)
-      .toArray()
-      .then((rows) => setRows(rows.sort((a, b) => b.createdAt - a.createdAt)))
-      .catch(() => setError("无法读取快照。"));
+    let active=true;setRows([]);setView(null);setPreview(null);setError('');
+    void readSnapshotHeaders(conversationId).then(rows=>{if(active)setRows(rows);}).catch(()=>{if(active)setError('无法读取快照。');});
+    return()=>{active=false;};
   }, [conversationId]);
   return (
     <MessageSheet
@@ -612,7 +608,7 @@ export function SnapshotTools({
       {rows.slice(0, limit).map((s) => (
         <div className="card" key={s.id}>
           <h4>
-            {reason[s.reason]} · {s.references?.storageVersion===3?'完整历史':`${s.references?.messageIds.length??s.messages.length} 条消息`}
+            {reason[s.reason]} · {s.storageVersion===3?'完整历史':`${s.messageCount} 条消息`}
           </h4>
           <small>{new Date(s.createdAt).toLocaleString("zh-CN")}</small>
           <div className="api-actions">

@@ -1,16 +1,23 @@
+import Dexie from 'dexie';
+import {chatYield} from './chatCooperative';
 import { db } from "./store";
 import type { Message, MessageVariant } from "./chatTypes";
 export async function legacyActiveMessages(
   conversationId: string,
   beforeId?: string,
 ): Promise<Message[]> {
-  const rows = (
-    await db.messages
-      .where("conversationId")
-      .equals(conversationId)
-      .filter((m) => !m.archived)
-      .toArray()
-  ).sort(
+  return db.transaction('r',[db.messages,db.messageVariants],async()=>{
+  // Read the indexed projection metadata first. Hydrating a cursor one row at
+  // a time serializes every shared-body request and also reads archived text.
+  // The same transaction then fetches only active bodies in bounded batches.
+  const activeIds=await new Dexie.Promise<string[]>((resolve,reject)=>{
+    const request=Dexie.currentTransaction!.idbtrans.objectStore('messages').index('conversationId').openCursor(IDBKeyRange.only(conversationId)),keys:string[]=[];
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{const cursor=request.result;if(!cursor){resolve(keys);return;}const row=cursor.value;if(!row.archived){if(typeof cursor.primaryKey!=='string'||row.conversationId!==conversationId){reject(Error('消息来源或会话归属异常。'));return;}keys.push(cursor.primaryKey);}cursor.continue();};
+  });
+  const selectedRows:Message[]=[];
+  for(let offset=0;offset<activeIds.length;offset+=128){const batch=await db.messages.bulkGet(activeIds.slice(offset,offset+128));for(const row of batch){if(!row||row.archived||row.conversationId!==conversationId)throw Error('消息来源已变化。');selectedRows.push(row);}if(offset+128<activeIds.length)await chatYield();}
+  const rows=selectedRows.sort(
     (a, b) =>
       a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
@@ -32,5 +39,6 @@ export async function legacyActiveMessages(
     return v && v.conversationId === conversationId && v.messageId === m.id
       ? { ...m, content: v.content, userEdited: v.userEdited }
       : m;
+  });
   });
 }

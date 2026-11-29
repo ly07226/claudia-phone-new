@@ -197,26 +197,14 @@ async function exportFiles(page: Page, encrypted = false) {
   }, encrypted);
 }
 async function unchanged(page: Page) {
-  expect(
-    await page.evaluate(async () => {
-      const { db } = await import("/src/store.ts");
-      const now = Object.fromEntries(
-        await Promise.all(
-          db.tables.map(async (t) => [t.name, await t.toArray()]),
-        ),
-      );
-      return (
-        JSON.stringify(now, (_k, v) =>
-          typeof v === "bigint" ? String(v) : v,
-        ) ===
-          JSON.stringify((window as any).__sourceBefore, (_k, v) =>
-            typeof v === "bigint" ? String(v) : v,
-          ) &&
-        db.verno === 9 &&
-        db.backendDB().version === 90
-      );
-    }),
-  ).toBe(true);
+  const result=await page.evaluate(async()=>{
+    const {db}=await import('/src/store.ts');
+    const now=Object.fromEntries(await Promise.all(db.tables.map(async t=>[t.name,await t.toArray()]))),before=(window as any).__sourceBefore;
+    const encode=(value:unknown)=>JSON.stringify(value,(_key,v)=>typeof v==='bigint'?String(v):v);
+    const changedBodies=(now.chatBodies??[]).filter((row:any)=>encode(row)!==encode(before.chatBodies?.find((old:any)=>old.id===row.id))).map((row:any)=>({id:row.id,fields:Object.keys(row).filter(key=>encode(row[key])!==encode(before.chatBodies?.find((old:any)=>old.id===row.id)?.[key]))}));
+    return {changedBodies,changed:Object.keys(now).filter(name=>encode(now[name])!==encode(before[name])),version:db.verno,nativeVersion:db.backendDB().version};
+  });
+  expect(result).toEqual({changedBodies:[],changed:[],version:10,nativeVersion:100});
 }
 
 test("22表完整分卷、默认无Key，版本/快照/图片及特殊元数据候选无损，主库不变", async ({
@@ -464,7 +452,7 @@ test("引用缺失与取消不会成功，原库和密钥保留；后台中断�
     failed: true,
     background: true,
     unlocked: true,
-    version: 9,
+    version: 10,
   });
   await unchanged(page);
   await page.evaluate(async () => {

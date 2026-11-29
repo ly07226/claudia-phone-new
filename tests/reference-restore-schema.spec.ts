@@ -47,7 +47,7 @@ for(const fault of ['none','old-source','derived-image','derived-meta'] as const
   const extra=(await db.stickerMeta.get(sticker.id) as any)?.extra;
   return {restored,metadataIntact:extra instanceof File&&await extra.text()==='original metadata',unchanged:before===JSON.stringify(await Promise.all([db.characters.toArray(),db.messages.toArray()])),messages:await db.messages.count(),role:await db.characters.get('rollback-role'),image:await db.stickerImages.get(sticker.id),originalTheme:await db.themes.get('sticker-library'),version:db.verno};
  },fault);
- expect(r.version).toBe(9);
+ expect(r.version).toBe(10);
  if(fault==='none'){expect(r.restored).toBe(true);expect(r.messages).toBe(0);expect(r.role?.name).toBe('旧角色');expect(r.metadataIntact).toBe(true);expect(r.image?.data).toBe((r.originalTheme as any).stickers[0].data);}
  else {expect(r.restored).toBe(false);expect(r.unchanged).toBe(true);expect(r.messages).toBe(2);}
 });

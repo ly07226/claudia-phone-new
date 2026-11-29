@@ -535,7 +535,7 @@ test("并发发送受保护，取消与删除会话不产生孤立回复", async
   expect(result.orphan).toBe(0);
   expect(result.conversation).toBeUndefined();
 });
-test("旧版本桥接不降级原库，v9桥接完整读取且聊天与旧数据不变", async ({
+test("旧版本桥接不降级原库，v10桥接完整读取且聊天与旧数据不变", async ({
   page,
 }) => {
   const conversations = await seed(page);
@@ -587,12 +587,17 @@ test("旧版本桥接不降级原库，v9桥接完整读取且聊天与旧数据
     compatibility.close();
     compatibility.version(8).stores({summaryLeases:'name,expiresAt'});
     compatibility.version(9).stores({stickerMeta:'id,group,lastUsed',stickerImages:'id'});
+    let v9Rejected=false,v9NativeVersion:number|undefined;
+    try{await compatibility.open();v9NativeVersion=compatibility.backendDB().version;}catch(error){if((error as Error).name!=='VersionError')throw error;v9Rejected=true;}
+    compatibility.close();
+    const {canonicalChatSchemas,installCanonicalChatBodies}=await import('/src/canonicalChatBodies.ts');
+    compatibility.version(10).stores(canonicalChatSchemas);installCanonicalChatBodies(compatibility);
     await compatibility.open();
     const after: any = {};
     for (const name of names)
       after[name] = await compatibility.table(name).toArray();
     compatibility.close();
-    return { before, after,oldNativeVersion,legacyRejected };
+    return { before, after,oldNativeVersion,legacyRejected,v9Rejected,v9NativeVersion };
   }, conversations);
-  expect(result.legacyRejected||result.oldNativeVersion===90).toBe(true);expect(result.after).toEqual(result.before);
+  expect(result.legacyRejected||result.oldNativeVersion===100).toBe(true);expect(result.v9Rejected||result.v9NativeVersion===100).toBe(true);expect(result.after).toEqual(result.before);
 });

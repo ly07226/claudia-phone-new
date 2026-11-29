@@ -1,7 +1,7 @@
 import {startChatReadMeasurement} from './chatReadPerformance';
 import {chatYield,cloneChatRows,immutableChatRows,chatRowChars} from './chatCooperative';
 import {canReuseSourceCache} from './chatSourceReadBarrier';
-import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds} from './timelineReadCache';
+import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds,cachedTimelineProjection,cacheAppendedProjection} from './timelineReadCache';
 import {rememberPath} from './pathProvenance';
 import {dataEqual} from './dataEqual';
 import Dexie from "dexie";
@@ -91,7 +91,7 @@ async function verifiedNodes(conversationId:string,head?:string):Promise<Convers
   }
   await verifyNodes(rows);rows.reverse();if(new Set(rows.map(n=>n.messageId)).size!==rows.length)throw Error("时间线路径重复消息。");await immutableChatRows(rows);
  }
- if(tx&&rows.length<=graphLimit&&chatRowChars(rows)<=8*1024*1024)transactionPaths.set(tx,{id:conversationId,head,nodes:rows});
+ if(tx&&rows.length<=graphLimit)transactionPaths.set(tx,{id:conversationId,head,nodes:rows});
  cacheVerifiedTimeline(conversationId,rows);return rows;
 }
 /** Default API remains a detached mutable copy. Internal read-only consumers
@@ -267,15 +267,16 @@ async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPa
  * retains the full reconciliation path (including edits and archived branches). */
 async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
  if(!await canReuseSourceCache())return;
- const cached=cachedTimelinePrefix(c.id),ids=appendedMessageIds(c.id);
- if(!cached?.valid||!ids?.size||cached.projection?.timelineId!==current.id||cached.projection.head!==current.headNodeId||cached.nodes.at(-1)?.id!==current.headNodeId)return;
- const storedCount=cached.projection.storedCount;
- if(storedCount===undefined||!Number.isSafeInteger(storedCount)||storedCount<cached.nodes.length)return;
+ const cached=cachedTimelinePrefix(c.id),metadata=cached?undefined:cachedTimelineProjection(c.id),proof=cached??metadata,ids=appendedMessageIds(c.id);
+ const head=cached?cached.nodes.at(-1)?.id:metadata?.head,nodeCount=cached?.nodes.length??metadata?.nodeCount??Infinity;
+ if(!proof?.valid||!ids?.size||proof.projection?.timelineId!==current.id||proof.projection.head!==current.headNodeId||head!==current.headNodeId)return;
+ const storedCount=proof.projection.storedCount;
+ if(storedCount===undefined||!Number.isSafeInteger(storedCount)||storedCount<nodeCount)return;
  // Archived branches are retained history, not unexplained active messages.
  // Compare to the proved total, not the active path's smaller length.
  if(await db.messages.where('conversationId').equals(c.id).count()!==storedCount+ids.size)return;
  const rows=await db.messages.bulkGet([...ids]);if(rows.some(m=>!m||m.conversationId!==c.id||m.archived||!['user','assistant'].includes(m.role)))return;
- const messages=(rows as Message[]).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));let time=cached.nodes.at(-1)?.message.createdAt??-Infinity;
+ const messages=(rows as Message[]).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));let time=cached?cached.nodes.at(-1)?.message.createdAt??-Infinity:metadata?.lastCreatedAt??-Infinity;
  for(const m of messages){if(!Number.isFinite(m.createdAt)||m.createdAt<=time)return;time=m.createdAt;}
  const created:ConversationPathNode[]=[],fresh:ConversationPathNode[]=[];let parent=current.headNodeId??'';
  for(const original of messages){let m=original;if(m.activeVariantId){const v=await db.messageVariants.get(m.activeVariantId);if(!v||v.messageId!==m.id||v.conversationId!==c.id)throw Error('消息版本引用缺失或跨会话。');m={...m,content:v.content,userEdited:v.userEdited};}
@@ -284,7 +285,9 @@ async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
   if(!node){node={id:crypto.randomUUID(),conversationId:c.id,parentNodeId:parent,messageId:m.id,variantId:m.activeVariantId,role:m.role,message:{...m,archived:false},fingerprint,createdAt:Date.now()};created.push(node);}nodeShape(node,c.id);fresh.push(node);parent=node.id;
  }
  if(created.length)await db.pathNodes.bulkAdd(created);const next={...current,headNodeId:parent,revision:current.revision+1};await db.timelines.put(next);
- cacheVerifiedTimeline(c.id,await immutableChatRows([...cached.nodes,...fresh],cached.nodes.length,chatRowChars(cached.nodes)),{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});return next;
+ if(cached)cacheVerifiedTimeline(c.id,await immutableChatRows([...cached.nodes,...fresh],cached.nodes.length,chatRowChars(cached.nodes)),{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
+ else if(metadata)cacheAppendedProjection(c.id,metadata,fresh,{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
+ return next;
 }
 /** Must be called inside the same write transaction as the legacy projection mutation. */
 export async function ensureTimelineInTransaction(id:string) {
@@ -327,9 +330,20 @@ export async function commitTimelineProjection(id:string,reason:MemoryTimeline["
 async function projectTimeline(id:string,t:MemoryTimeline) {
   const rows=await resolveTimelinePath(id,t.id);
   await db.messages.where("conversationId").equals(id).modify({archived:true});
-  for(const row of rows){const old=await db.messages.get(row.id);if(old&&old.conversationId!==id)throw Error("消息 ID 跨会话冲突。");
-    if(row.activeVariantId){const v=await db.messageVariants.get(row.activeVariantId);if(v&&(v.conversationId!==id||v.messageId!==row.id))throw Error("版本 ID 跨会话冲突。");await db.messageVariants.put({...v,id:row.activeVariantId,conversationId:id,messageId:row.id,content:row.content,source:v?.source??"legacy",createdAt:v?.createdAt??row.createdAt,userEdited:row.userEdited,replyInterruption:row.replyInterruption});}
-    await db.messages.put({...row,archived:false});
+  for(let offset=0;offset<rows.length;offset+=128){
+    const batch=rows.slice(offset,offset+128),old=await db.messages.bulkGet(batch.map(row=>row.id));
+    const withVersions=batch.filter(row=>row.activeVariantId),versions=await db.messageVariants.bulkGet(withVersions.map(row=>row.activeVariantId!));
+    const versionOwners=new Map<string,string>();
+    for(let i=0;i<batch.length;i++)if(old[i]&&old[i]!.conversationId!==id)throw Error("消息 ID 跨会话冲突。");
+    const writes=withVersions.map((row,i)=>{
+      const v=versions[i],key=row.activeVariantId!;
+      if(v&&(v.conversationId!==id||v.messageId!==row.id)||versionOwners.has(key)&&versionOwners.get(key)!==row.id)throw Error("版本 ID 跨会话冲突。");
+      versionOwners.set(key,row.id);
+      return {...v,id:key,conversationId:id,messageId:row.id,content:row.content,source:v?.source??"legacy" as const,createdAt:v?.createdAt??row.createdAt,userEdited:row.userEdited,replyInterruption:row.replyInterruption};
+    });
+    if(writes.length)await db.messageVariants.bulkPut(writes);
+    await db.messages.bulkPut(batch.map(row=>({...row,archived:false})));
+    if(offset+128<rows.length)await chatYield();
   }
 }
 export async function switchTimeline(id:string,timelineId:string) {

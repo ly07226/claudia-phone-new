@@ -1,3 +1,4 @@
+import {bodyStore,installCanonicalChatBodies} from './canonicalChatBodies';
 import {supportedDataSchema,schemasForVersion} from './backupFormat';
 import {dataEqual} from './dataEqual';
 import Dexie,{type Transaction} from 'dexie';
@@ -52,7 +53,11 @@ export async function upgradeRestoreCandidate(d:Dexie){
 export async function openRestoreDatabase(name:string){
  const d=new Dexie(name);
  if(!await Dexie.exists(name))d.version(9).stores(backupSchemas);
- try{await d.open();await upgradeRestoreCandidate(d);return d;}catch(error){d.close();throw error;}
+ try{await d.open();
+  // A restore writer opens a separate connection. It must use the SAME
+  // decoded view as PhoneDB or identical data hashes as a false stale preview.
+  if(d.verno===10&&d.tables.some(table=>table.name===bodyStore)){d.close();installCanonicalChatBodies(d);await d.open();}
+  await upgradeRestoreCandidate(d);return d;}catch(error){d.close();throw error;}
 }
 
 /** Extend only newly introduced stores after verifying every old digest. A

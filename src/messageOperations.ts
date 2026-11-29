@@ -131,7 +131,7 @@ async function archiveAfter(
   if (t.later.length && !allow)
     throw Error("此消息后仍有聊天，请确认归档后续剧情后再操作。");
   await snapshotPath(id, reason);
-  for (const m of t.later) await db.messages.update(m.id, { archived: true });
+  for(let offset=0;offset<t.later.length;offset+=128)await db.messages.bulkUpdate(t.later.slice(offset,offset+128).map(m=>({key:m.id,changes:{archived:true}})));
   return t;
 }
 export async function selectVariant(
