@@ -1,7 +1,9 @@
+import {readReferenceProjection} from './referenceProjection';
+import {rawMessageFingerprint as fingerprint} from './messageDigest';
 import {startChatReadMeasurement} from './chatReadPerformance';
 import {chatYield,cloneChatRows,immutableChatRows,chatRowChars} from './chatCooperative';
 import {canReuseSourceCache} from './chatSourceReadBarrier';
-import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds,cachedTimelineProjection,cacheAppendedProjection} from './timelineReadCache';
+import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds,cachedTimelineProjection,cacheAppendedProjection,cacheReferenceProjection} from './timelineReadCache';
 import {rememberPath} from './pathProvenance';
 import {dataEqual} from './dataEqual';
 import Dexie from "dexie";
@@ -11,17 +13,6 @@ import type { Conversation, ConversationPathNode, MemoryTimeline, Message, Messa
 import { cancelGeneration } from "./messageOperations";
 export const timelineTables = () => [db.conversations, db.messages, db.messageVariants, db.timelines, db.pathNodes];
 export const timelineSpace = (c: Conversation) => c.mode === "daily" ? "daily" : `world:${c.worldId}`;
-async function fingerprint(message: Message) {
-  const normalized={...message,archived:false};
-  // Backup JSON canonicalizes nested keys. Normalize only the new metadata so
-  // old v6 fingerprints remain byte-for-byte compatible with existing nodes.
-  const canonical=(value:any):any=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
-  if(message.replyTo)normalized.replyTo=canonical(message.replyTo);
-  if(message.bubbleDeletion)normalized.bubbleDeletion=canonical(message.bubbleDeletion);
-  const data=JSON.stringify(Object.fromEntries(Object.keys(normalized).sort().map(k=>[k,normalized[k as keyof Message]])));
-  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data));
-  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,"0")).join("");
-}
 export function messageFingerprint(message:Message){const pending=fingerprint(message);return Dexie.currentTransaction?Dexie.waitFor(pending):pending;}
 async function verifyNodes(rows:ConversationPathNode[]){
  let deadline=performance.now()+6;
@@ -227,9 +218,9 @@ export async function readTimelineDisplayPage(
 /** Read-only preview: validates the timeline owner and each visited tip, not an
  * assertion that the entire historical graph is valid. Generation verifies new nodes
  * and reuses a committed prefix only while its mutation proof remains valid. */
-export async function latestTimelineMessage(c:Conversation){
+export async function latestTimelineMessage(c:Conversation,includeHidden=false){
  const t=await db.timelines.get(c.activeTimelineId!);if(!t)throw Error('时间线不存在。');assertOwner(c,t);await getTimelineAncestors(c.id,t.id);
- const seen=new Set<string>();let id=t.headNodeId;while(id){if(seen.has(id))throw Error('时间线路径存在循环。');seen.add(id);const n=await db.pathNodes.get(id);if(!n)throw Error('时间线路径断链或跨会话。');nodeShape(n,c.id);if(n.fingerprint!==await messageFingerprint(n.message))throw Error('不可变节点内容校验失败。');if(n.role==='user'||n.role==='assistant')return {...n.message,archived:false};id=n.parentNodeId;}
+ const seen=new Set<string>();let id=t.headNodeId;while(id){if(seen.has(id))throw Error('时间线路径存在循环。');seen.add(id);const n=await db.pathNodes.get(id);if(!n)throw Error('时间线路径断链或跨会话。');nodeShape(n,c.id);if(n.fingerprint!==await messageFingerprint(n.message))throw Error('不可变节点内容校验失败。');if(includeHidden||n.role==='user'||n.role==='assistant')return {...n.message,archived:false};id=n.parentNodeId;}
 }
 /** IndexedDB can preserve explicit undefined fields while JSON backups omit them.
  * Compare the same top-level representation used by the fingerprint, without
@@ -270,17 +261,24 @@ async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPa
  * created IDs, unchanged old rows and a native indexed count. Every other case
  * retains the full reconciliation path (including edits and archived branches). */
 async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
- if(!await canReuseSourceCache())return;
- const cached=cachedTimelinePrefix(c.id),metadata=cached?undefined:cachedTimelineProjection(c.id),proof=cached??metadata,ids=appendedMessageIds(c.id);
- const head=cached?cached.nodes.at(-1)?.id:metadata?.head,nodeCount=cached?.nodes.length??metadata?.nodeCount??Infinity;
- if(!proof?.valid||!ids?.size||proof.projection?.timelineId!==current.id||proof.projection.head!==current.headNodeId||head!==current.headNodeId)return;
- const storedCount=proof.projection.storedCount;
- if(storedCount===undefined||!Number.isSafeInteger(storedCount)||storedCount<nodeCount)return;
+ const reusable=await canReuseSourceCache();
+ let cached=reusable?cachedTimelinePrefix(c.id):undefined;const metadata=reusable&&!cached?cachedTimelineProjection(c.id):undefined,proof=cached??metadata,ids=appendedMessageIds(c.id);
+ if(!ids?.size)return;let cold:Awaited<ReturnType<typeof readReferenceProjection>>;
+ let storedCount:number|undefined,lastTime:number;
+ if(proof){
+  const head=cached?cached.nodes.at(-1)?.id:metadata?.head,nodeCount=cached?.nodes.length??metadata?.nodeCount??Infinity;
+  if(!proof.valid||proof.projection?.timelineId!==current.id||proof.projection.head!==current.headNodeId||head!==current.headNodeId)return;
+  storedCount=proof.projection.storedCount;if(storedCount===undefined||!Number.isSafeInteger(storedCount)||storedCount<nodeCount)return;
+  lastTime=cached?cached.nodes.at(-1)?.message.createdAt??-Infinity:metadata?.lastCreatedAt??-Infinity;
+ }else{
+  cold=await readReferenceProjection(db,c.id,current.headNodeId,ids);if(!cold)return;
+  storedCount=cold.storedCount-ids.size;lastTime=cold.nodes.at(-1)?.message.createdAt??-Infinity;
+ }
  // Archived branches are retained history, not unexplained active messages.
  // Compare to the proved total, not the active path's smaller length.
  if(await db.messages.where('conversationId').equals(c.id).count()!==storedCount+ids.size)return;
  const rows=await db.messages.bulkGet([...ids]);if(rows.some(m=>!m||m.conversationId!==c.id||m.archived||!['user','assistant'].includes(m.role)))return;
- const messages=(rows as Message[]).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));let time=cached?cached.nodes.at(-1)?.message.createdAt??-Infinity:metadata?.lastCreatedAt??-Infinity;
+ const messages=(rows as Message[]).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));let time=lastTime;
  for(const m of messages){if(!Number.isFinite(m.createdAt)||m.createdAt<=time)return;time=m.createdAt;}
  const created:ConversationPathNode[]=[],fresh:ConversationPathNode[]=[];let parent=current.headNodeId??'';
  for(const original of messages){let m=original;if(m.activeVariantId){const v=await db.messageVariants.get(m.activeVariantId);if(!v||v.messageId!==m.id||v.conversationId!==c.id)throw Error('消息版本引用缺失或跨会话。');m={...m,content:v.content,userEdited:v.userEdited};}
@@ -290,11 +288,13 @@ async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
  }
  if(created.length)await db.pathNodes.bulkAdd(created);const next={...current,headNodeId:parent,revision:current.revision+1};await db.timelines.put(next);
  if(cached)cacheVerifiedTimeline(c.id,await immutableChatRows([...cached.nodes,...fresh],cached.nodes.length,chatRowChars(cached.nodes)),{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
+ else if(cold){cold.nodes.push(...fresh);cacheReferenceProjection(c.id,cold.nodes,{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});}
  else if(metadata)cacheAppendedProjection(c.id,metadata,fresh,{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
  return next;
 }
 /** Must be called inside the same write transaction as the legacy projection mutation. */
 export async function ensureTimelineInTransaction(id:string) {
+  installTimelineReadCache();
   const c=await db.conversations.get(id);if(!c)throw Error("会话不存在。");
   if(c.activeTimelineId){const t=await db.timelines.get(c.activeTimelineId);if(!t)throw Error("当前时间线缺失。");assertOwner(c,t);return t;}
   const projection=await readLegacyProjection(id);

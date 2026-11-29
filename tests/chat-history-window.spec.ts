@@ -37,3 +37,13 @@ test('历史窗口前方删除不跳动，新增回复版本不漏刷新；跨�
  await page.evaluate(async id=>{const {db}=await import('/src/store.ts');await db.messageVariants.bulkAdd([0,1].map(i=>({id:'later-version'+i,conversationId:id,messageId:'m999',content:'新版本'+i,source:'generated',createdAt:2+i}))); },id);await expect(page.getByRole('button',{name:'下一个回复版本'}).last()).toBeVisible();
  const invalid=await page.evaluate(async id=>{const {db}=await import('/src/store.ts');const {activeMessages}=await import('/src/messagePath.ts');await activeMessages(id);const c=(await db.conversations.get(id))!,head=(await db.timelines.get(c.activeTimelineId!))!.headNodeId!;await db.pathNodes.update(head,{'message.content':'非法修改'});try{await activeMessages(id);return false;}catch{return true;}},id);expect(invalid).toBe(true);
 });
+test('短聊天原生滚动后新增消息仍保留明确的引用阅读意图',async({page})=>{
+ const id=await seedPerformance(page,2);await page.evaluate(async id=>{const {db}=await import('/src/store.ts'),{activeMessages}=await import('/src/messagePath.ts'),{messageBubbles}=await import('/src/messageBubbles.ts'),{prepareQuote}=await import('/src/messageReferences.ts');const m=(await activeMessages(id))[1],c=(await db.conversations.get(id))!;const quote=await prepareQuote(id,m.id,messageBubbles(m)[0],{timelineId:c.activeTimelineId,epoch:c.timelineEpoch??0},{content:m.content});await(await import('/src/chatService.ts')).queueUserMessage(id,'保持引用阅读',undefined,[],quote);},id);
+ await page.getByRole('button',{name:'聊天',exact:true}).click();await page.locator('.chat-list-row').click();await page.locator('.message-quote').click();await expect(page.locator('[data-message-id="m1"]')).toBeVisible();
+ const history=page.locator('.chat-history');expect(await history.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThan(64);await history.evaluate(el=>el.dispatchEvent(new Event('scroll')));
+ for(let group=0;group<3;group++){
+  await page.evaluate(async({id,group})=>{const {db}=await import('/src/store.ts'),{ensureTimelineInTransaction,commitTimelineProjection,timelineTables}=await import('/src/timelines.ts');await db.transaction('rw',timelineTables(),async()=>{await ensureTimelineInTransaction(id);await db.messages.bulkAdd(Array.from({length:20},(_,n)=>({id:`burst-${group}-${n}`,conversationId:id,role:'user' as const,content:'批量到达的新消息 '+group+' '+n,createdAt:Date.now()+group*100+n+1})));await commitTimelineProjection(id,'append');});},{id,group});
+  await expect(page.locator('.chat-message-row')).toHaveCount(Math.min(60,3+(group+1)*20));
+ }
+ await expect(page.locator('[data-message-id="m1"]')).toBeVisible();expect(await page.evaluate(async id=>(await(await import('/src/messagePath.ts')).activeMessages(id)).length,id)).toBe(63);
+});

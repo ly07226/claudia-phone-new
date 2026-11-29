@@ -832,7 +832,7 @@ export function Chat({ worldId }: { worldId?: string }) {
             onScroll={(e) => {
               const el = e.currentTarget;
               followBottom.current =
-                el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+                !readingAnchor.current && el.scrollHeight - el.scrollTop - el.clientHeight < 64;
               historyWindow.onScroll();
               const previousTop=lastHistoryScrollTop.current;
               const scrollingUp=previousTop!==null && el.scrollTop<previousTop-2;

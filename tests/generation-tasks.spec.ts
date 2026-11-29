@@ -1,5 +1,14 @@
 import {test,expect,type Page} from '@playwright/test';
 import {isolatedApp} from './backupBrowser';
+const navigationTraces=new WeakMap<Page,{documents:number;frames:number;hmrReloads:number;changes:string[]}>();
+test.beforeEach(({page})=>{
+ const trace={documents:0,frames:0,hmrReloads:0,changes:[] as string[]};navigationTraces.set(page,trace);
+ page.on('domcontentloaded',()=>{trace.documents++;if(trace.documents>1)console.log('TASK_DOCUMENT_RELOAD',JSON.stringify(trace));});
+ page.on('framenavigated',frame=>{if(frame===page.mainFrame())trace.frames++;});
+ page.on('websocket',socket=>socket.on('framereceived',event=>{try{const data=JSON.parse(String(event.payload));if(data.type==='full-reload'){trace.hmrReloads++;console.log('TASK_HMR_RELOAD',JSON.stringify(trace));}}catch{}}));
+ page.on('console',message=>{if(message.text().startsWith('TASK_ROUTE_CHANGE '))trace.changes.push(message.text());});
+});
+test.afterEach(async({page},info)=>{await info.attach('task-navigation-trace',{body:JSON.stringify(navigationTraces.get(page)),contentType:'application/json'});});
 async function setup(page:Page){
  await isolatedApp(page,'generation-task-'+crypto.randomUUID());
  const ids=await page.evaluate(async()=>{
@@ -14,6 +23,7 @@ async function setup(page:Page){
   const response=await new Promise<{reply:string;fail:boolean}>(resolve=>calls.push({body:route.request().postDataJSON(),release:(reply='完成回复。',fail=false)=>resolve({reply,fail})}));
   try{if(response.fail)await route.abort();else await route.fulfill({json:{choices:[{message:{content:response.reply}}]}});}catch{/* Intentionally stopped or reloaded requests cannot receive a late response. */}
  });
+ await page.evaluate(async()=>{const {usePhone}=await import('/src/store.ts');usePhone.subscribe((next,previous)=>{if(previous.activeApp==='聊天'&&next.activeApp!==previous.activeApp)console.debug('TASK_ROUTE_CHANGE '+JSON.stringify({to:next.activeApp,stack:new Error('test-only navigation origin').stack}));});});
  await page.getByRole('button',{name:'聊天',exact:true}).click();await open(page,'任务甲');
  return {ids,calls};
 }

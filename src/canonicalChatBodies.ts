@@ -1,3 +1,4 @@
+import {rawMessageFingerprint,referenceDigest,referenceSeal} from './messageDigest';
 import Dexie,{type DBCoreTransaction,type DBCoreCursor,type DBCoreTable} from 'dexie';
 /** Immutable shared text. Public readers and ZIP still expose legacy decoded rows. */
 export const bodyStore='chatBodies';
@@ -42,11 +43,11 @@ export function installCanonicalChatBodies(database:Dexie){
     return targets(row,name).flatMap(m=>{if(m[bodyRef]===undefined)return [];if(typeof m[bodyRef]!=='string')throw Error('聊天正文引用格式损坏。');return [m[bodyRef]];});
    };
    const keys=[...new Set<string>(rows.flatMap(row=>row?refs(row):[]))];
-   if(!keys.length)return Dexie.Promise.resolve(name==='conversationSnapshots'?rows.map(row=>{if(!row||!(snapshotRefs in row))return row;const out={...row};delete out[snapshotRefs];return out;}):rows);
+   if(!keys.length)return Dexie.Promise.resolve(name==='pathNodes'?rows.map(row=>{if(!row||!(referenceSeal in row))return row;const out={...row};delete out[referenceSeal];return out;}):name==='conversationSnapshots'?rows.map(row=>{if(!row||!(snapshotRefs in row))return row;const out={...row};delete out[snapshotRefs];return out;}):rows);
    return bodies.getMany({keys,trans}).then(found=>{
     const map=new Map(keys.map((key,i)=>[key,found[i]]));
     return rows.map(row=>{
-     if(!row)return row;const out=copy(row,name);
+     if(!row)return row;const out=copy(row,name);if(name==='pathNodes')delete out[referenceSeal];
      for(const m of targets(out,name)){
       const key=name==='conversationSnapshots'?out[snapshotRefs]?.[m[snapshotSlot]]:m[bodyRef];if(key===undefined)continue;
       const body=map.get(key);if(!body||body.id!==key||typeof body.content!=='string')throw Error('聊天正文引用缺失或损坏，未替换为虚假空消息。');
@@ -113,7 +114,14 @@ export function installCanonicalChatBodies(database:Dexie){
           // protect all inline references in the same atomic GC transaction.
           if(name==='conversationSnapshots')out[snapshotRefs]=ids;return out;
          });
-         return table.mutate({...req,values,...(req.type==='put'?{changeSpec:undefined,updates:undefined}:{})});
+         const seal=name==='pathNodes'?Dexie.waitFor(Promise.all(values.map(async(row,i)=>{
+          delete row[referenceSeal];
+          // Seal only content whose original fingerprint really matches. Invalid
+          // legacy/source fixtures remain readable by the strict fallback path.
+          try{if(req.values[i].fingerprint===await rawMessageFingerprint(req.values[i].message))row[referenceSeal]=await referenceDigest(row);}catch{/* Unsupported legacy values require full validation. */}
+          return row;
+         }))):Dexie.Promise.resolve(values);
+         return seal.then(values=>table.mutate({...req,values,...(req.type==='put'?{changeSpec:undefined,updates:undefined}:{})}));
         });
        });
       });
@@ -150,7 +158,7 @@ export async function collectUnreferencedChatBodies(database:Dexie,limit=32,afte
 }
 
 const migrationKey=':canonical-chat-body-migration-v1';
-type Migration={id:string;table:number;after?:string;done:boolean;owner?:string;until?:number;converted:number};
+type Migration={seals?:number;id:string;table:number;after?:string;done:boolean;owner?:string;until?:number;converted:number};
 /** Conservative in-memory estimate without serializing bodies a second time. */
 function rawRowBytes(row:unknown){
  let bytes=0;const pending:unknown[]=[row],seen=new WeakSet<object>();
@@ -170,9 +178,9 @@ export async function migrateCanonicalChatBodies(database:Dexie,options:{batches
  const body=database.table<Migration>(bodyStore),token=crypto.randomUUID(),names=[...stores];
  const admitted=()=>!options.signal?.aborted&&(options.admitted?.()??true);if(!admitted())return {state:'paused' as const};
  let state=await database.transaction('rw',bodyStore,async()=>{
-  const previous=await body.get(migrationKey);if(previous?.done)return previous;
+  const previous=await body.get(migrationKey);if(previous?.done&&previous.seals===1)return previous;
   if(previous?.owner&&(previous.until??0)>Date.now())return;
-  const next:Migration={...(previous??{id:migrationKey,table:0,done:false,converted:0}),owner:token,until:Date.now()+30000};await body.put(next);return next;
+  const next:Migration={...(previous?.done?{id:migrationKey,table:0,done:false,converted:previous.converted}:previous??{id:migrationKey,table:0,done:false,converted:0}),owner:token,until:Date.now()+30000};await body.put(next);return next;
  });
  if(!state)return {state:'owned' as const};if(state.done)return {state:'complete' as const,converted:state.converted};
  try{
@@ -186,13 +194,13 @@ export async function migrateCanonicalChatBodies(database:Dexie,options:{batches
     if(!admitted()){abort();throw new DOMException('前台操作优先，整理已暂停。','AbortError');}
     const current=await body.get(migrationKey);
     if(!current||current.owner!==token||current.table!==baseline.table||current.after!==baseline.after)throw Error('正文迁移所有权已变化，未覆盖新的进度。');
-    const legacy=rows.filter(row=>targets(row,name).some(m=>typeof m.content==='string'&&m[bodyRef]===undefined));
+    const legacy=rows.filter(row=>targets(row,name).some(m=>typeof m.content==='string'&&m[bodyRef]===undefined)||name==='pathNodes'&&!row[referenceSeal]);
     // Re-read in this SAME mutation transaction. A user edit/delete between
     // collecting keys and committing must never be overwritten by old bytes.
     const latest=await database.table(name).bulkGet(legacy.map(row=>row.id));const existing=latest.filter(Boolean);
     if(existing.length)await database.table(name).bulkPut(existing);
     const next:Migration={...current,converted:current.converted+existing.length,until:Date.now()+30000};
-    if(rows.length){next.after=String(rows.at(-1)!.id);}else{next.table++;delete next.after;next.done=next.table>=names.length;}
+    if(rows.length){next.after=String(rows.at(-1)!.id);}else{next.table++;delete next.after;next.done=next.table>=names.length;if(next.done)next.seals=1;}
     await body.put(next);return next;
     }finally{options.signal?.removeEventListener('abort',abort);}
    });
@@ -241,5 +249,5 @@ export async function rescanCanonicalChatBodies(database:Dexie){
 /** Only for Dexie's new-database populate transaction. Existing upgrades must
  * retain the resumable migration path and may NEVER use this shortcut. */
 export function initializeEmptyCanonicalChatBodies(database:Dexie){
- return database.table<Migration>(bodyStore).put({id:migrationKey,table:stores.size,done:true,converted:0});
+ return database.table<Migration>(bodyStore).put({id:migrationKey,table:stores.size,done:true,converted:0,seals:1});
 }

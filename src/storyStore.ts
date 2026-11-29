@@ -26,9 +26,13 @@ export async function readStory(worldId:string,previous?:StoryReadResult):Promis
  const same=session&&previous?.world.storyDocument?.revision===world.storyDocument?.revision&&previous?.world.id===worldId&&previous.session?.id===session.id&&previous.session.headNodeId===session.headNodeId&&previous.session.revision===session.revision;
  return {world,session,path:session?same?previous!.path:await readStoryPath(session):[]};
 });}
-export async function claimStory(worldId:string,actionInput:string|StoryAction|undefined,allowOldDefinition:boolean,expected?:StoryExpectedProgress,firstAttemptOnly=false,operation:'advance'|'regenerate'='advance',reservedBytes=0){
+export async function claimStory(worldId:string,actionInput:string|StoryAction|undefined,allowOldDefinition:boolean,expected?:StoryExpectedProgress,firstAttemptOnly=false,operation:'advance'|'regenerate'='advance',reservedBytes=0,signal?:AbortSignal){
  if(!['advance','regenerate'].includes(operation))throw Error('主线操作无效，未修改进度。');
- return db.transaction('rw',storyTables(),async()=>{
+ if(signal?.aborted)throw Error('生成已取消，原主线未改变。');
+ let abortTransaction=()=>{};const abort=()=>abortTransaction();signal?.addEventListener('abort',abort,{once:true});
+ try{return await db.transaction('rw',storyTables(),async tx=>{
+ abortTransaction=()=>{try{tx.abort();}catch{}};
+ if(signal?.aborted)throw Error('生成已取消，原主线未改变。');
   const world=await db.worlds.get(worldId);if(!world)throw Error('世界已不存在。');const currentDefinition=await resolveStoryDefinition(world);
   let s=await db.storySessions.where('worldId').equals(worldId).first();
   if(s&&s.definition.documentRevision!==currentDefinition.documentRevision)throw Error('文档归档版本已变化，未使用旧主线推进新设定。');
@@ -52,7 +56,7 @@ export async function claimStory(worldId:string,actionInput:string|StoryAction|u
   const guidance=world.storyPreferences?.guidance;if(guidance?.enabled&&guidance.mode==='once'&&guidance.revision===Number.MAX_SAFE_INTEGER)throw Error('指导版本已达上限，未请求模型。');
   let input:string;try{input=storyInput(s,path,action,length,guidance?.enabled?guidance:undefined,storyLimits.inputBytes-reservedBytes,world.storyDocument?.referenceOnly?world.storyDocument.source.body:undefined);}catch{throw Error('必要身份、规则、开场、剧情指导或当前剧情仍超过当前安全输入预算，无法完整纳入。本次未请求模型、未推进主线，全部原文保留；不会自动重试。');}
   await db.storySessions.put(s);return {session:s,path,input,action,length,replacement,parentNodeId:head?.id,nextRevision:path.length+1,guidance,guidanceSnapshot:JSON.stringify(guidance??null),choice:head?.choices.find(c=>c.id===choiceId),documentSnapshot:JSON.stringify(world.storyDocument??world.simulatorSource??null),worldSnapshot:JSON.stringify(currentDefinition)};
- });
+ });}finally{signal?.removeEventListener('abort',abort);}
 }
 
 export async function saveStoryLength(worldId:string,length:StoryLength){

@@ -1,6 +1,7 @@
 import {chatRowChars} from './chatCooperative';
 import Dexie,{RangeSet,rangesOverlap} from 'dexie';
 import {db} from './store';
+import type {ReferenceTip} from './referenceProjection';
 import type {ConversationPathNode} from './chatTypes';
 interface Entry {nodes:ConversationPathNode[];positions:Map<string,number>;messages:Map<string,number>;keys:InstanceType<typeof RangeSet>;messageKeys:InstanceType<typeof RangeSet>;projection?:{timelineId:string;head?:string;storedCount?:number;creationOwner?:object};valid:boolean}
 type Projection=NonNullable<Entry['projection']>;
@@ -46,7 +47,7 @@ export function cacheVerifiedTimeline(id:string,nodes:ConversationPathNode[],pro
 /** Body-free append proof: source mutation fences are identical to the bounded
  * text cache. Large text never needs to remain resident to prove the projection.
  * At most two conversations / 50k node keys each; publish only after commit. */
-function publishProjection(id:string,nodes:ConversationPathNode[],projection:Projection){
+function publishProjection(id:string,nodes:ReferenceTip[],projection:Projection){
  const stamp=version,tx=root(Dexie.currentTransaction);
  const publish=()=>{
   if(stamp!==version)return;
@@ -70,3 +71,6 @@ export function cacheAppendedProjection(id:string,expected:ProjectionProof,nodes
  };
  if(tx)tx.on('complete',publish);else publish();
 }
+
+/** Publish body-free metadata that was freshly revalidated against native sources. */
+export function cacheReferenceProjection(id:string,nodes:ReferenceTip[],projection:Projection){publishProjection(id,nodes,projection);}

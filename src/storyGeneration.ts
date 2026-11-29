@@ -31,11 +31,14 @@ const simulatorSchema={...schema,properties:{...schema.properties,stateChanges:{
 export async function generateStory(worldId:string,actionInput?:string|StoryAction,options:{signal?:AbortSignal;allowOldDefinition?:boolean;expected?:StoryExpectedProgress;firstAttemptOnly?:boolean;operation?:'advance'|'regenerate'}={}){
  if(options.signal?.aborted)throw Error('生成已取消，原主线未改变。');
  const initialWorld=await db.worlds.get(worldId);
+ if(options.signal?.aborted)throw Error('生成已取消，原主线未改变。');
  const document=initialWorld?.storyDocument;if(document)await verifyDocumentSnapshot(document);
+ if(options.signal?.aborted)throw Error('生成已取消，原主线未改变。');
  const simulatorSource=document?{id:document.source.id}:initialWorld?.simulatorSource;
  // Prepared documents use automatic source validation; legacy reviewed archives remain compatible.
  let simulatorPolicy=simulatorSource?await compileSimulatorRuntime(simulatorSource.id,document):undefined;
- const claim=await claimStory(worldId,actionInput,!!options.allowOldDefinition,options.expected,!!options.firstAttemptOnly,options.operation,simulatorPolicy?(simulatorPolicy.referenceOnly?5000:Math.min(24000,new TextEncoder().encode(JSON.stringify({rules:simulatorPolicy.publicRules,runtime:document?.runtime})).length+3000)):128),s=claim.session,token=s.pending!.token;
+ if(options.signal?.aborted)throw Error('生成已取消，原主线未改变。');
+ const claim=await claimStory(worldId,actionInput,!!options.allowOldDefinition,options.expected,!!options.firstAttemptOnly,options.operation,simulatorPolicy?(simulatorPolicy.referenceOnly?5000:Math.min(24000,new TextEncoder().encode(JSON.stringify({rules:simulatorPolicy.publicRules,runtime:document?.runtime})).length+3000)):128,options.signal),s=claim.session,token=s.pending!.token;
  const controller=new AbortController(),abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();
  let timedOut=false;const timer=setTimeout(()=>{timedOut=true;abort();},storyLimits.leaseMs);let failure:'cancelled'|'request'|'invalid'|'stale'|'budget'='request',phase:StoryFailureStage='configuration';
  let budgetConfig:ApiConfig|undefined;let knownModelLimit:number|undefined;

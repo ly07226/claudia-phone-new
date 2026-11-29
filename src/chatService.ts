@@ -5,7 +5,7 @@ import type {Message} from './chatTypes';
 import {assertQuoteForSend} from './messageReferences';
 import { attachmentImages, attachmentIds } from "./imageAttachments";
 import { assertImageProvider } from "./chatProvider";
-import { ensureTimelineInTransaction, commitTimelineProjection, readTimelineDisplayPage, timelineTables } from "./timelines";
+import { ensureTimelineInTransaction, commitTimelineProjection, latestTimelineMessage, timelineTables } from "./timelines";
 import { reconcileApiDefault, usableApi } from "./apiSelection";
 import { activeMessages } from "./messagePath";
 import {
@@ -104,13 +104,13 @@ export async function queueUserMessage(id:string,text:string,expectedPath?:Expec
     if(expectedPath&&(c.activeTimelineId!==expectedPath.timelineId||(c.timelineEpoch??0)!==expectedPath.epoch))throw Error("剧情已在其他窗口切换，请确认当前消息后重试。");
     if(c.sendingUntil&&c.sendingUntil>Date.now())throw Error("此会话正在回复中，请稍候。");
     await storeImageReferences(c,images);
-    await ensureTimelineInTransaction(id);
+    const timeline=await ensureTimelineInTransaction(id);
     // A plain local send only needs the timestamp at the head. Resolving all
     // bodies here duplicates the integrity read in commitTimelineProjection.
     // Quotes still resolve the complete path before validating their source.
     let last:Message|undefined;
     if(replyTo){const rows=await activeMessages(id,undefined,true);await assertQuoteForSend(replyTo,(await db.conversations.get(id))!,rows);last=rows.at(-1);}
-    else last=(await readTimelineDisplayPage(id,1)).rows.at(-1);
+    else last=await latestTimelineMessage({...c,activeTimelineId:timeline.id},true);
     await db.messages.add({id:crypto.randomUUID(),conversationId:id,role:"user",content:text.trim(),...(replyTo?{replyTo}:{}),...(images.length?{attachments:images.map(assetId=>({assetId}))}:{}),createdAt:Math.max(Date.now(),(last?.createdAt||0)+1)});
     await commitTimelineProjection(id,"append");
     await db.conversations.update(id,{updatedAt:Date.now()});
@@ -179,8 +179,10 @@ async function generate(
         if (c.sendingUntil && c.sendingUntil > Date.now())
           throw Error("此会话正在回复中，请稍候。");
         if(!options.retry&&!options.messageId)await storeImageReferences(c,options.images||[]);
-        await ensureTimelineInTransaction(id);
-        const rows = await activeMessages(id,undefined,true);
+        const timeline=await ensureTimelineInTransaction(id);
+        const tipOnly=!options.retry&&!options.messageId&&!options.replyTo;
+        const tip=tipOnly?await latestTimelineMessage({...c,activeTimelineId:timeline.id},true):undefined;
+        const rows = tipOnly?(tip?[tip]:[]):await activeMessages(id,undefined,true);
         const last = rows.at(-1);
         if(!options.retry&&!options.messageId&&options.replyTo)await assertQuoteForSend(options.replyTo,(await db.conversations.get(id))!,rows);
         if (options.messageId) {
