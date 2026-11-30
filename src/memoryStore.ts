@@ -4,7 +4,7 @@ import {summaryVerifier} from './summarySourceFingerprint';
 import {db} from './store';
 import {activeMessages} from './messagePath';
 import {visibleMessage} from './messageBubbles';
-import {timelineTables,timelineSpace,ensureTimelineInTransaction,getTimelineAncestors,nodesForHead} from './timelines';
+import {timelineTables,timelineSpace,ensureTimelineInTransaction,getTimelineAncestors,nodesForHead,getTimelineRevision} from './timelines';
 import type {Conversation,MemoryTimeline} from './chatTypes';
 import {emptyMemoryStore,memoryLimits,type MemoryScope,type MemoryEntry,type MemoryStore,type MemoryInput,type EffectiveMemory,type ShortMemory} from './memoryTypes';
 import {validMemoryScope,validateMemoryStore} from './memoryValidation';
@@ -21,6 +21,16 @@ async function checked(scope:MemoryScope){
  await validateMemoryStore(db,c,head=>nodesForHead(c.id,head,true));return c;
 }
 export async function getMemoryScope(conversationId:string):Promise<MemoryScope>{
+ // Existing scopes are reads, not global chat-table write leases. Creating a
+ // missing world root is the only case which needs the mutation transaction.
+ const existing=await db.transaction('r',tables(),async()=>{
+  const c=await owner(conversationId);
+  if(c.mode==='daily')return {mode:'daily' as const,spaceId:'daily' as const,conversationId:c.id,characterId:c.characterId};
+  if(!c.activeTimelineId)return;
+  const t=await getTimelineRevision(c.id,c.activeTimelineId);
+  return {mode:'world' as const,spaceId:timelineSpace(c) as `world:${string}`,worldId:c.worldId!,conversationId:c.id,characterId:c.characterId,timelineId:t.timelineId,epoch:t.epoch};
+ });
+ if(existing)return existing;
  return db.transaction('rw',tables(),async()=>{const c=await owner(conversationId);
   if(c.mode==='daily')return {mode:'daily',spaceId:'daily',conversationId:c.id,characterId:c.characterId};
   const t=await ensureTimelineInTransaction(c.id);
@@ -121,6 +131,11 @@ export async function readShortMemory(scope:MemoryScope,maxMessages=30):Promise<
  });
 }
 
+/** Prepare the existing fork journal without monopolizing the chat write stores.
+ * A caller committing this value must fence the conversation/timeline revisions. */
+export async function prepareMemorySummaryForks(scope:MemoryScope){
+ return db.transaction('r',tables(),async()=>reconciled(await checked(scope)));
+}
 /** Summary writes seal the same existing fork journal before changing progress. */
 export async function sealMemorySummaryForks(scope:MemoryScope){
  return db.transaction('rw',tables(),async()=>{const c=await checked(scope),state=await reconciled(c);await db.conversations.update(c.id,{memoryStore:state});});

@@ -1,3 +1,4 @@
+import {installCanonicalChatBodies,canonicalChatSchemas,initializeEmptyCanonicalChatBodies} from './canonicalChatBodies';
 import {memoryDesktopPresentation} from './memoryDesktopPresentation';
 import {dataEqual} from './dataEqual';
 import {presentationAssets} from './presentationAssets';
@@ -184,6 +185,11 @@ class PhoneDB extends Dexie {
     // Additive v8: cross-window summary leases, existing records unchanged.
     this.version(8).stores({summaryLeases:'name,expiresAt'});
     this.version(9).stores({stickerMeta:'id,group,lastUsed',stickerImages:'id'}).upgrade(async tx=>{const row=await tx.table('themes').get('sticker-library');if(!row?.stickers)return;for(const {data,...meta} of row.stickers){await tx.table('stickerMeta').put(meta);await tx.table('stickerImages').put({id:meta.id,data});}await tx.table('themes').delete('sticker-library');});
+    // Additive reference storage. Existing records are NOT rewritten during
+    // versionchange: bounded, resumable maintenance runs after the shell opens.
+    this.version(10).stores(canonicalChatSchemas);
+    installCanonicalChatBodies(this);
+    this.on('populate',()=>initializeEmptyCanonicalChatBodies(this).then(()=>{}));
 
   }
 }

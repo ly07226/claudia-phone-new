@@ -18,6 +18,7 @@ import './storyApp.css';
 export function StoryApp({worldId}:{worldId:string}){
  const [data,setData]=useState<Awaited<ReturnType<typeof readStory>>>(),[error,setError]=useState(''),[selected,setSelected]=useState(''),[custom,setCustom]=useState(''),[mode,setMode]=useState<'choice'|'custom'>('choice'),[collapsed,setCollapsed]=useState(false),[running,setRunning]=useState(false),[refresh,setRefresh]=useState(0),[savingLength,setSavingLength]=useState(false);
  const [withdrawing,setWithdrawing]=useState(false),historyLock=useRef(false);
+ const [,refreshLeaseClock]=useState(0);
  const [generationFailure,setGenerationFailure]=useState<{message:string;details:ReplyFailureDetails;diagnostic?:StoryFailure}>();
  const [dialog,setDialog]=useState<'settings'|'guidance'|null>(null);
  const controller=useRef<AbortController|null>(null),alive=useRef(false),drafts=useRef(Promise.resolve()),hydrated=useRef('');
@@ -30,6 +31,16 @@ export function StoryApp({worldId}:{worldId:string}){
   const sub=liveQuery(async()=>{const next=await readStory(worldId,previous);previous=next;return next;}).subscribe({next:d=>{if(alive.current)setData(d);},error:()=>{if(alive.current)setError('主线暂时无法读取，请重新打开；未重置进度。');}});
   return()=>{alive.current=false;controller.current?.abort();sub.unsubscribe();window.removeEventListener('pagehide',hide);};
  },[worldId,refresh]);
+ // A persisted lease can outlive its document (process death / interrupted
+ // navigation). Re-evaluate its deadline without mutating history or retrying AI.
+ useEffect(()=>{
+  const pending=data?.session?.pending;if(!pending)return;
+  let disposed=false,timer:ReturnType<typeof setTimeout>|undefined;
+  const update=()=>{if(disposed)return;refreshLeaseClock(value=>value+1);if(timer!==undefined)clearTimeout(timer);const left=pending.expiresAt-Date.now();if(left>0)timer=setTimeout(update,Math.min(left,2147483647));};
+  const visible=()=>{if(!document.hidden)update();};
+  update();window.addEventListener('pageshow',update);document.addEventListener('visibilitychange',visible);
+  return()=>{disposed=true;if(timer!==undefined)clearTimeout(timer);window.removeEventListener('pageshow',update);document.removeEventListener('visibilitychange',visible);};
+ },[data?.session?.pending?.token,data?.session?.pending?.expiresAt]);
  const s=data?.session,node=data?.path.at(-1),generating=running||!!(s?.pending&&s.pending.expiresAt>Date.now()),busy=generating||withdrawing,length=data?.world.storyPreferences?.length??'standard';
  const changed=!!s&&s.definitionRevision!==data?.world.script?.definitionRevision;
  const pastFailure=describeReplyFailure(s?.failureDetails?new StoryGenerationError(s.failureDetails):undefined);
@@ -67,6 +78,7 @@ export function StoryApp({worldId}:{worldId:string}){
   <header className="story-heading" inert={!!dialog||settingsOpen}><button aria-label="返回手机桌面" onClick={()=>usePhone.getState().set({activeApp:null})}>‹ 返回</button><div><h1>{data?.world.name??'剧本'}</h1><p>主线剧情 · {s?.revision??0} 段</p></div><button aria-label="剧本设置" disabled={!data} onClick={()=>setSettingsOpen(true)}>设置</button></header>
   {!data&&!error&&<p className="story-notice" role="status">正在读取主线…</p>}
   {!busy&&error&&(!generationFailure||generationFailure.message!==error)&&<p className="story-notice" role="alert">{error}</p>}
+  {!busy&&!running&&s?.status==='generating'&&s.pending&&s.pending.expiresAt<=Date.now()&&<p className="story-notice" role="status">上次生成已中断，原剧情保留；可手动继续，不会自动重试。</p>}
   {!busy&&generationFailure&&generationFailure.message===error&&<ReplyFailureNotice className="story-reply-failure" details={generationFailure.details}/>}
   {!busy&&s?.status==='failed'&&!error&&!generationFailure&&(legacyStyleFailure?<p className="story-notice" role="status">上次为旧版风格校验记录；当前不再阻断，可主动继续生成。</p>:s.error==='cancelled'&&!s.failureDetails?<p className="story-notice" role="status">上次生成已中断，原进度保留；不会自动重试。</p>:<ReplyFailureNotice className="story-reply-failure" details={pastFailure}/>)}
   {!busy&&displayedFailure&&<StoryFailureDetails failure={displayedFailure}/>}

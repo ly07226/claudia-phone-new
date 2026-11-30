@@ -197,34 +197,22 @@ async function exportFiles(page: Page, encrypted = false) {
   }, encrypted);
 }
 async function unchanged(page: Page) {
-  expect(
-    await page.evaluate(async () => {
-      const { db } = await import("/src/store.ts");
-      const now = Object.fromEntries(
-        await Promise.all(
-          db.tables.map(async (t) => [t.name, await t.toArray()]),
-        ),
-      );
-      return (
-        JSON.stringify(now, (_k, v) =>
-          typeof v === "bigint" ? String(v) : v,
-        ) ===
-          JSON.stringify((window as any).__sourceBefore, (_k, v) =>
-            typeof v === "bigint" ? String(v) : v,
-          ) &&
-        db.verno === 8 &&
-        db.backendDB().version === 80
-      );
-    }),
-  ).toBe(true);
+  const result=await page.evaluate(async()=>{
+    const {db}=await import('/src/store.ts');
+    const now=Object.fromEntries(await Promise.all(db.tables.map(async t=>[t.name,await t.toArray()]))),before=(window as any).__sourceBefore;
+    const encode=(value:unknown)=>JSON.stringify(value,(_key,v)=>typeof v==='bigint'?String(v):v);
+    const changedBodies=(now.chatBodies??[]).filter((row:any)=>encode(row)!==encode(before.chatBodies?.find((old:any)=>old.id===row.id))).map((row:any)=>({id:row.id,fields:Object.keys(row).filter(key=>encode(row[key])!==encode(before.chatBodies?.find((old:any)=>old.id===row.id)?.[key]))}));
+    return {changedBodies,changed:Object.keys(now).filter(name=>encode(now[name])!==encode(before[name])),version:db.verno,nativeVersion:db.backendDB().version};
+  });
+  expect(result).toEqual({changedBodies:[],changed:[],version:10,nativeVersion:100});
 }
 
-test("20表完整分卷、默认无Key，版本/快照/图片及特殊元数据候选无损，主库不变", async ({
+test("22表完整分卷、默认无Key，版本/快照/图片及特殊元数据候选无损，主库不变", async ({
   page,
 }) => {
   await seed(page);
   const { manifest, leaked } = await exportFiles(page);
-  expect(Object.keys(manifest.tables)).toHaveLength(20);
+  expect(Object.keys(manifest.tables)).toHaveLength(22);
   expect(manifest.tables.apiCredentials).toMatchObject({
     sourceCount: 1,
     count: 0,
@@ -240,18 +228,6 @@ test("20表完整分卷、默认无Key，版本/快照/图片及特殊元数据�
     });
     const D = Object.getPrototypeOf(db.constructor);
     const candidate = new D(value.report.candidateName!);
-    candidate
-      .version(7)
-      .stores(
-        Object.fromEntries(
-          db.tables.map((t) => [
-            t.name,
-            [t.schema.primKey.src, ...t.schema.indexes.map((i) => i.src)].join(
-              ",",
-            ),
-          ]),
-        ),
-      );
     await candidate.open();
     const meta = (await candidate.table("loreEntries").get("backup-entry"))
       .rawMetadata;
@@ -292,7 +268,7 @@ test("20表完整分卷、默认无Key，版本/快照/图片及特殊元数据�
     recordDigestsMatch: true,
     referencesValid: true,
     sourceDatabaseWritten: false,
-    schemaVersion: 7,
+    schemaVersion: 9,
   });
   expect(result.report.candidateName).not.toBe("claudia-phone");
   expect(result.variants.map((v) => v.content)).toEqual(["旧回复", "新回复"]);
@@ -476,7 +452,7 @@ test("引用缺失与取消不会成功，原库和密钥保留；后台中断�
     failed: true,
     background: true,
     unlocked: true,
-    version: 8,
+    version: 10,
   });
   await unchanged(page);
   await page.evaluate(async () => {

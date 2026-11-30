@@ -1,3 +1,4 @@
+import {ChatStorageMaintenance} from './ChatStorageMaintenance';
 import {StickerPanel} from './StickerPanel';
 import {AutomationApiSettings} from './AutomationApiSettings';
 import {AutomationSchedulers} from './AutomationSchedulers';
@@ -1041,7 +1042,7 @@ function App() {
 }
 initializeAudioKeepAlive();
 createRoot(document.getElementById("root")!).render(
-  <><SpaceRoot phone={<App />} /><AutomationSchedulers/><BackgroundReplyReconciler/><GlobalChatNotifications/></>,
+  <><SpaceRoot phone={<App />} /><AutomationSchedulers/><ChatStorageMaintenance/><BackgroundReplyReconciler/><GlobalChatNotifications/></>,
 );
 if ("serviceWorker" in navigator && import.meta.env.PROD)
   window.addEventListener("load", () => {

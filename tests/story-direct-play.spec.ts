@@ -2,6 +2,16 @@ import {test,expect,type Page} from '@playwright/test';
 import {ZipWriter,Uint8ArrayWriter,TextReader} from '@zip.js/zip.js';
 import {seedWizardAI,wizardResponse,openingNode} from './wizardAIFixture';
 import {isolatedApp} from './backupBrowser';
+// Read-only evidence for unexpected navigation during regression. Do not
+// swallow evaluate failures or retry paid requests to make the case pass.
+test.beforeEach(async({page},info)=>{
+ const events:unknown[]=[];const record=(kind:string,data:unknown)=>{events.push({kind,at:Date.now(),data});};
+ page.on('framenavigated',frame=>{if(frame===page.mainFrame())record('document',new URL(frame.url()||'about:blank').pathname);});
+ page.on('websocket',socket=>socket.on('framereceived',event=>{try{const data=JSON.parse(String(event.payload));if(['full-reload','error'].includes(data.type)){record('vite',data);console.log('STORY_NAVIGATION',JSON.stringify(data));}}catch{}}));
+ page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).origin==='http://127.0.0.1:5173')record('http',{status:response.status(),path:new URL(response.url()).pathname});});
+ (page as any).__storyNavigation=events;
+});
+test.afterEach(async({page},info)=>{await info.attach('story-document-navigation',{body:JSON.stringify((page as any).__storyNavigation??[]),contentType:'application/json'});});
 const body='背景：海港的一座旧桥关闭了。\n人物：同行者尊重主控决定。\n规则：玩家自行决定行动，不能替玩家决定。\n秘密：隐藏暗号为北斗星，其他人尚未知晓。\n';
 async function upload(page:Page,extension:string,text=body){let bytes=Buffer.from(text);if(extension==='docx'){const z=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false});await z.add('word/document.xml',new TextReader('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+text.trimEnd().split('\n').map(line=>'<w:p><w:r><w:t>'+line+'</w:t></w:r></w:p>').join('')+'</w:body></w:document>'));bytes=Buffer.from(await z.close());}page.once('dialog',d=>d.accept());await page.getByLabel('剧情文件',{exact:true}).setInputFiles({name:'original.'+extension,mimeType:'application/octet-stream',buffer:bytes});await expect(page.getByRole('button',{name:'下一步',exact:true})).toBeEnabled();return bytes;}
 async function create(page:Page){for(let i=0;i<3;i++)await page.getByRole('button',{name:'下一步',exact:true}).click();await page.getByRole('button',{name:'确认开局',exact:true}).click();await expect(page.getByRole('button',{name:'进入故事',exact:true})).toBeVisible();}

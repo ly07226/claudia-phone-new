@@ -1,3 +1,4 @@
+import {measureChatPhase} from './chatReadPerformance';
 import {publishSavedChatMessage} from './chatMessageEvents';
 import {stripLeakedTimeMarkers} from './timeMarkerSanitizer';
 import {appendContinuation,validInterruption} from './chatCompletion';
@@ -5,7 +6,7 @@ import type {Message} from './chatTypes';
 import {assertQuoteForSend} from './messageReferences';
 import { attachmentImages, attachmentIds } from "./imageAttachments";
 import { assertImageProvider } from "./chatProvider";
-import { ensureTimelineInTransaction, commitTimelineProjection, timelineTables } from "./timelines";
+import { ensureTimelineInTransaction, commitTimelineProjection, latestTimelineMessage, prepareTimelineTipReplacement, timelineTables } from "./timelines";
 import { reconcileApiDefault, usableApi } from "./apiSelection";
 import { activeMessages } from "./messagePath";
 import {
@@ -97,21 +98,33 @@ export async function sendMessage(
 export async function queueUserMessage(id:string,text:string,expectedPath?:ExpectedPath,images:string[]=[],replyTo?:MessageQuote) {
   attachmentIds({attachments:images.map(assetId=>({assetId}))});
   if((!text.trim()&&!images.length) || text.length>contextLimits.userChars)throw Error("请输入 1–8000 字符。");
-  await db.transaction("rw",[...timelineTables(),db.assets],async()=>{
+  const total=measureChatPhase('save-total'),wait=measureChatPhase('save-wait');
+  let published:ReturnType<typeof measureChatPhase>;
+  await db.transaction("rw",[...timelineTables(),db.assets],async tx=>{
+    wait?.();let stage=measureChatPhase('save-initialization');
     const c=await db.conversations.get(id);
     if(!c)throw Error("会话已删除。");
     if(!c.chatSettings?.continuousSend)throw Error("连续发送模式已关闭，请重新确认后发送。");
     if(expectedPath&&(c.activeTimelineId!==expectedPath.timelineId||(c.timelineEpoch??0)!==expectedPath.epoch))throw Error("剧情已在其他窗口切换，请确认当前消息后重试。");
     if(c.sendingUntil&&c.sendingUntil>Date.now())throw Error("此会话正在回复中，请稍候。");
     await storeImageReferences(c,images);
-    await ensureTimelineInTransaction(id);
-    const rows=await activeMessages(id,undefined,true);
-    if(replyTo)await assertQuoteForSend(replyTo,(await db.conversations.get(id))!,rows);
-    const last=rows.at(-1);
+    const timeline=await ensureTimelineInTransaction(id);
+    // A plain local send only needs the timestamp at the head. Resolving all
+    // bodies here duplicates the integrity read in commitTimelineProjection.
+    // Quotes still resolve the complete path before validating their source.
+    stage?.();stage=measureChatPhase('save-tip');
+    let last:Message|undefined;
+    if(replyTo){const rows=await activeMessages(id,undefined,true);await assertQuoteForSend(replyTo,(await db.conversations.get(id))!,rows);last=rows.at(-1);}
+    else last=await latestTimelineMessage({...c,activeTimelineId:timeline.id},true);
+    stage?.();stage=measureChatPhase('save-body');
     await db.messages.add({id:crypto.randomUUID(),conversationId:id,role:"user",content:text.trim(),...(replyTo?{replyTo}:{}),...(images.length?{attachments:images.map(assetId=>({assetId}))}:{}),createdAt:Math.max(Date.now(),(last?.createdAt||0)+1)});
+    stage?.();stage=measureChatPhase('save-projection');
     await commitTimelineProjection(id,"append");
+    stage?.();stage=measureChatPhase('save-final-write');
     await db.conversations.update(id,{updatedAt:Date.now()});
+    stage?.();const nativeCommit=measureChatPhase('save-native-commit');if(nativeCommit)tx.on('complete',()=>{nativeCommit();published=measureChatPhase('save-publication');});
   });
+  published?.();total?.();
 }
 export async function regenerateMessage(
   id: string,
@@ -176,8 +189,10 @@ async function generate(
         if (c.sendingUntil && c.sendingUntil > Date.now())
           throw Error("此会话正在回复中，请稍候。");
         if(!options.retry&&!options.messageId)await storeImageReferences(c,options.images||[]);
-        await ensureTimelineInTransaction(id);
-        const rows = await activeMessages(id,undefined,true);
+        const timeline=await ensureTimelineInTransaction(id);
+        const tip=await latestTimelineMessage({...c,activeTimelineId:timeline.id},true);
+        const tipOnly=!options.replyTo&&(!options.messageId||tip?.id===options.messageId);
+        const rows = tipOnly?(tip?[tip]:[]):await activeMessages(id,undefined,true);
         const last = rows.at(-1);
         if(!options.retry&&!options.messageId&&options.replyTo)await assertQuoteForSend(options.replyTo,(await db.conversations.get(id))!,rows);
         if (options.messageId) {
@@ -254,7 +269,9 @@ async function generate(
         (controller.signal.aborted&&!preserveTimeout)
       )
         return;
-      const rows = await activeMessages(id,undefined,true);
+      const tip=await latestTimelineMessage(current,true);
+      const replaceTip=options.messageId&&tip?.id===options.messageId?await prepareTimelineTipReplacement(id,options.messageId):undefined;
+      const rows = options.messageId&&!replaceTip?await activeMessages(id,undefined,true):tip?[tip]:[];
       let savedMessageId:string;
       if (options.messageId) {
         savedMessageId=options.messageId;
@@ -286,7 +303,7 @@ async function generate(
         await db.messages.add(m);
         await addGeneratedVariant(m, reply,interruption,heartVoice);
       }
-      const nextPath=await commitTimelineProjection(id,options.messageId?"regenerate":"append");
+      const nextPath=replaceTip?await replaceTip():await commitTimelineProjection(id,options.messageId?"regenerate":"append");
       // Continuation changes only the assistant version. Carry an unsent image
       // draft onto that new projection without consuming it or changing its source.
       const draft=current.imageDrafts?.[current.activeTimelineId||''];

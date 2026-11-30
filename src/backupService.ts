@@ -206,7 +206,7 @@ export async function createBackup(options: {
     phase='export-validate';
     ensure(
       supportedDataSchema(db),
-      '数据库不是受支持的完整 v7/v8 结构；不会自动迁移、忽略未知表或继续导出。',
+      '数据库结构未受支持；不会自动迁移、忽略未知表或继续导出。',
     );
     const m: BackupManifest = {
       format: "claudia-phone-backup",

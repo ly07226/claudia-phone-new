@@ -1,26 +1,18 @@
+import {readReferenceProjection} from './referenceProjection';
+import {rawMessageFingerprint as fingerprint} from './messageDigest';
+import {startChatReadMeasurement} from './chatReadPerformance';
 import {chatYield,cloneChatRows,immutableChatRows,chatRowChars} from './chatCooperative';
 import {canReuseSourceCache} from './chatSourceReadBarrier';
-import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds} from './timelineReadCache';
+import {cachedTimelinePrefix,cacheVerifiedTimeline,installTimelineReadCache,appendedMessageIds,cachedTimelineProjection,cacheAppendedProjection,cacheReferenceProjection} from './timelineReadCache';
 import {rememberPath} from './pathProvenance';
 import {dataEqual} from './dataEqual';
 import Dexie from "dexie";
 import { db } from "./store";
-import { legacyActiveMessages } from "./legacyMessagePath";
-import type { Conversation, ConversationPathNode, MemoryTimeline, Message } from "./chatTypes";
+import { readLegacyProjection,legacyActiveMessages } from "./legacyMessagePath";
+import type { Conversation, ConversationPathNode, MemoryTimeline, Message, MessageVariant } from "./chatTypes";
 import { cancelGeneration } from "./messageOperations";
 export const timelineTables = () => [db.conversations, db.messages, db.messageVariants, db.timelines, db.pathNodes];
 export const timelineSpace = (c: Conversation) => c.mode === "daily" ? "daily" : `world:${c.worldId}`;
-async function fingerprint(message: Message) {
-  const normalized={...message,archived:false};
-  // Backup JSON canonicalizes nested keys. Normalize only the new metadata so
-  // old v6 fingerprints remain byte-for-byte compatible with existing nodes.
-  const canonical=(value:any):any=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
-  if(message.replyTo)normalized.replyTo=canonical(message.replyTo);
-  if(message.bubbleDeletion)normalized.bubbleDeletion=canonical(message.bubbleDeletion);
-  const data=JSON.stringify(Object.fromEntries(Object.keys(normalized).sort().map(k=>[k,normalized[k as keyof Message]])));
-  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data));
-  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,"0")).join("");
-}
 export function messageFingerprint(message:Message){const pending=fingerprint(message);return Dexie.currentTransaction?Dexie.waitFor(pending):pending;}
 async function verifyNodes(rows:ConversationPathNode[]){
  let deadline=performance.now()+6;
@@ -30,13 +22,37 @@ async function verifyNodes(rows:ConversationPathNode[]){
 function assertOwner(c:Conversation,t:MemoryTimeline) {
   if((c.mode!=="daily"&&c.mode!=="world")||(c.mode==="daily"&&!!c.worldId)||(c.mode==="world"&&!c.worldId)||t.conversationId!==c.id || t.characterId!==c.characterId || t.spaceId!==timelineSpace(c) || t.worldId!==c.worldId || t.epoch!==(c.timelineEpoch??0) || t.status!=="live")throw Error("时间线作用域或有效期不匹配。");
 }
-// Scope-bounded bulk reads avoid one IndexedDB round trip per parent. Very large
-// branched archives fall back to the original walk rather than loading every branch.
+// The existing compound index exposes parent/fingerprint metadata without
+// deserializing bodies from every branch. Fetch only the selected path's bodies
+// in bounded batches, including when its text exceeds the private cache limit.
 const graphLimit=50000;
-async function scopedGraph(id:string){
- const query=db.pathNodes.where('conversationId').equals(id);if(await query.count()>graphLimit)return;
- const rows:ConversationPathNode[]=[];let chars=0;
- for(let offset=0;;offset+=512){const page=await query.clone().offset(offset).limit(512).toArray();for(const n of page){chars+=n.message?.content?.length??0;if(chars>8*1024*1024)return;rows.push(n);}if(page.length<512)return rows;}
+async function scopedLinks(id:string){
+ if(await db.pathNodes.where('conversationId').equals(id).count()>graphLimit)return;
+ const links=new Map<string,{parent:string;fingerprint:string}>();
+ await db.pathNodes.where('[conversationId+parentNodeId+fingerprint]')
+  .between([id,Dexie.minKey,Dexie.minKey],[id,Dexie.maxKey,Dexie.maxKey],true,true)
+  .eachKey((key,cursor)=>{
+   const [owner,parent,hash]=Array.isArray(key)?key as unknown[]:[],nodeId:unknown=cursor.primaryKey;
+   if(owner!==id||typeof parent!=='string'||typeof hash!=='string'||typeof nodeId!=='string')throw Error('时间线路径元数据无效。');
+   links.set(nodeId,{parent,fingerprint:hash});
+  });
+ return links;
+}
+async function scopedPath(id:string,head:string){
+ const links=await scopedLinks(id);if(!links)return;
+ const ids:string[]=[],seen=new Set<string>();let current=head;
+ while(current){if(seen.has(current))throw Error('时间线路径存在循环。');seen.add(current);const link=links.get(current);if(!link)throw Error('时间线路径断链或跨会话。');ids.push(current);current=link.parent;}
+ const rows:ConversationPathNode[]=[];let deadline=performance.now()+6;
+ for(let start=0;start<ids.length;start+=128){
+  const batch=await db.pathNodes.bulkGet(ids.slice(start,start+128));
+  for(let n=0;n<batch.length;n++){
+   const row=batch[n],key=ids[start+n],link=links.get(key)!;
+   if(!row||row.id!==key||row.parentNodeId!==link.parent||row.fingerprint!==link.fingerprint)throw Error('时间线路径断链或内容发生变化。');
+   nodeShape(row,id);rows.push(row);
+  }
+  if(performance.now()>=deadline){await chatYield();deadline=performance.now()+6;}
+ }
+ return rows;
 }
 function nodeShape(n:ConversationPathNode,id:string){
  if(n.conversationId!==id||typeof n.message?.content!=="string"||!Number.isFinite(n.message.createdAt)||!["user","assistant","system","tool"].includes(n.role)||n.messageId!==n.message.id||n.variantId!==n.message.activeVariantId||n.role!==n.message.role||n.message.conversationId!==id)throw Error("不可变节点内容校验失败。");
@@ -58,12 +74,15 @@ async function verifiedNodes(conversationId:string,head?:string):Promise<Convers
   const seenMessages=new Set<string>();for(const n of tip){const at=committed.messages.get(n.messageId);if(at!==undefined&&at<=prefix||seenMessages.has(n.messageId))throw Error("时间线路径重复消息。");seenMessages.add(n.messageId);}
   rows=prefix===committed.nodes.length-1&&!tip.length?committed.nodes:await immutableChatRows([...committed.nodes.slice(0,prefix+1),...tip.reverse()]);
  }else{
-  const graph=head?await scopedGraph(conversationId):[],index=graph?new Map(graph.map(n=>[n.id,n])):undefined;
-  rows=[];const seen=new Set<string>();let id=head;
-  while(id){if(seen.has(id))throw Error("时间线路径存在循环。");seen.add(id);const n=index?index.get(id):await db.pathNodes.get(id);if(!n||n.conversationId!==conversationId)throw Error("时间线路径断链或跨会话。");nodeShape(n,conversationId);rows.push(n);id=n.parentNodeId;}
+  const scoped=head?await scopedPath(conversationId,head):[];
+  rows=[];
+  if(scoped)rows=scoped;
+  else {const seen=new Set<string>();let id=head;
+   while(id){if(seen.has(id))throw Error("时间线路径存在循环。");seen.add(id);const n=await db.pathNodes.get(id);if(!n||n.conversationId!==conversationId)throw Error("时间线路径断链或跨会话。");nodeShape(n,conversationId);rows.push(n);id=n.parentNodeId;}
+  }
   await verifyNodes(rows);rows.reverse();if(new Set(rows.map(n=>n.messageId)).size!==rows.length)throw Error("时间线路径重复消息。");await immutableChatRows(rows);
  }
- if(tx&&rows.length<=graphLimit&&chatRowChars(rows)<=8*1024*1024)transactionPaths.set(tx,{id:conversationId,head,nodes:rows});
+ if(tx&&rows.length<=graphLimit)transactionPaths.set(tx,{id:conversationId,head,nodes:rows});
  cacheVerifiedTimeline(conversationId,rows);return rows;
 }
 /** Default API remains a detached mutable copy. Internal read-only consumers
@@ -83,33 +102,35 @@ export async function readTimelineDisplayPage(
  beforeNodeId?:string,
  trustedPageCursor=false,
 ):Promise<{rows:Message[];nextCursor?:string;hasMore:boolean}> {
+ const measurement=startChatReadMeasurement();
  const size=Math.max(1,Math.min(250,Math.floor(limit)));
- return db.transaction('r',timelineTables(),async()=>{
+ let legacy=false;
+ const result=await db.transaction('r',timelineTables(),async()=>{
   const c=await db.conversations.get(conversationId);
   if(!c)throw Error('会话不存在。');
   if(!c.activeTimelineId){
+   legacy=true;
    // Legacy conversations are kept on their proven reader until migration.
    // Read the newest indexed records first instead of materializing the
    // entire legacy conversation on every chat open.
    const boundary=beforeNodeId?await db.messages.get(beforeNodeId):undefined;
    if(beforeNodeId&&(!boundary||boundary.conversationId!==conversationId||boundary.archived))
     throw Error('目标消息不在当前有效路径。');
-   // Indexed time-range read. Read complete timestamp groups before choosing
-   // a page boundary, because the compound index has no message-id tie breaker.
+   // IndexedDB orders equal index keys by their string primary key. This
+   // is exactly legacyActiveMessages' code-unit tie ordering, unlike localeCompare.
+   // Read only enough active rows; a shared import timestamp must not force
+   // deserializing the entire conversation before its first page is shown.
    const upper=boundary?boundary.createdAt:Infinity;
    const query=db.messages.where('[conversationId+createdAt]')
-    .between([conversationId,Dexie.minKey],[conversationId,upper],false,false)
+    .between([conversationId,Dexie.minKey],[conversationId,upper],false,true)
     .reverse();
    const selected:Message[]=[];
-   let cutoff:number|undefined;
-   await query.until(m=>cutoff!==undefined&&m.createdAt<cutoff).each(m=>{
+   await query.until(()=>selected.length>size).each(m=>{
     if(m.archived)return;
     if(boundary&&(m.createdAt>boundary.createdAt||
        m.createdAt===boundary.createdAt&&m.id>=boundary.id))return;
     selected.push(m);
-    if(selected.length>size&&cutoff===undefined)cutoff=m.createdAt;
    });
-   selected.sort((a,b)=>b.createdAt-a.createdAt||b.id.localeCompare(a.id));
    const hasMore=selected.length>size;
    const page=selected.slice(0,size).reverse();
    const ids=page.filter(m=>m.role==='assistant'&&m.activeVariantId).map(m=>m.activeVariantId!);
@@ -125,8 +146,11 @@ export async function readTimelineDisplayPage(
   const t=await db.timelines.get(c.activeTimelineId);
   if(!t)throw Error('时间线不存在。');
   assertOwner(c,t);
-  await getTimelineAncestors(c.id,t.id);
-  const rows:ConversationPathNode[]=[];
+  // The display page only needs the active timeline and its bounded parent
+  // chain. Walking every timeline ancestor here makes opening an old chat
+  // proportional to its edit/regenerate history, even for a 36-row page.
+  // Full ancestry validation remains available on timeline mutation paths.
+  const rows:ConversationPathNode[]=[],checks:ConversationPathNode[]=[];
   const seen=new Set<string>();
   let id=t.headNodeId;
   if(beforeNodeId){
@@ -139,7 +163,7 @@ export async function readTimelineDisplayPage(
     const node=await db.pathNodes.get(id);
     if(!node)throw Error('时间线路径断链。');
     nodeShape(node,c.id);
-    if(node.fingerprint!==await messageFingerprint(node.message))throw Error('不可变节点内容校验失败。');
+    checks.push(node);
     id=node.parentNodeId;
    }
    if(!trustedPageCursor&&id!==beforeNodeId)throw Error('目标消息不在当前有效路径。');
@@ -150,42 +174,81 @@ export async function readTimelineDisplayPage(
    const boundary=await db.pathNodes.get(beforeNodeId);
    if(!boundary)throw Error('时间线路径断链。');
    nodeShape(boundary,c.id);
-   if(boundary.fingerprint!==await messageFingerprint(boundary.message))throw Error('不可变节点内容校验失败。');
+   checks.push(boundary);
    id=boundary.parentNodeId;
   }
   while(id&&rows.length<size){
+   // Cached IDs are only a batch-query hint, never cached source truth. Every
+   // returned body and parent link is re-read and verified in this transaction,
+   // including when several tabs make content-cache reuse unsafe.
+   const hint=cachedTimelinePrefix(c.id),at=hint?.positions.get(id);
+   if(at!==undefined){
+    const ids=hint!.nodes.slice(Math.max(0,at-(size-rows.length)+1),at+1).map(n=>n.id).reverse();
+    if(ids.length>1){
+     const batch=await db.pathNodes.bulkGet(ids);
+     if(batch.every((n,i)=>!!n&&n.id===ids[i]&&(i===ids.length-1||n.parentNodeId===ids[i+1]))){
+      const verified=batch as ConversationPathNode[];
+      for(const n of verified){if(seen.has(n.id))throw Error('时间线路径存在循环。');nodeShape(n,c.id);seen.add(n.id);}
+      checks.push(...verified);
+      rows.push(...verified);id=verified.at(-1)!.parentNodeId;continue;
+     }
+    }
+   }
    if(seen.has(id))throw Error('时间线路径存在循环。');
    seen.add(id);
    const node=await db.pathNodes.get(id);
    if(!node)throw Error('时间线路径断链。');
    nodeShape(node,c.id);
-   if(node.fingerprint!==await messageFingerprint(node.message))throw Error('不可变节点内容校验失败。');
+   checks.push(node);
    rows.push(node);
    id=node.parentNodeId;
   }
+  // Hash the bounded page concurrently, preserving the transaction once.
+  // One waitFor per individual SHA digest used to spin many keepalive reads.
+  const validate=()=>Dexie.waitFor(Promise.all(checks.map(async node=>{
+   if(node.fingerprint!==await fingerprint(node.message))throw Error('不可变节点内容校验失败。');
+  })));
+  if(measurement)await measurement.validate(validate);else await validate();
   rows.reverse();
   return {rows:rows.map(n=>({...n.message,archived:false})),nextCursor:rows.length&&id?rows[0].id:undefined,hasMore:!!id};
  });
+ measurement?.finish(result.rows.length,legacy);
+ return result;
 }
 /** Read-only preview: validates the timeline owner and each visited tip, not an
  * assertion that the entire historical graph is valid. Generation verifies new nodes
  * and reuses a committed prefix only while its mutation proof remains valid. */
-export async function latestTimelineMessage(c:Conversation){
+export async function latestTimelineMessage(c:Conversation,includeHidden=false){
  const t=await db.timelines.get(c.activeTimelineId!);if(!t)throw Error('时间线不存在。');assertOwner(c,t);await getTimelineAncestors(c.id,t.id);
- const seen=new Set<string>();let id=t.headNodeId;while(id){if(seen.has(id))throw Error('时间线路径存在循环。');seen.add(id);const n=await db.pathNodes.get(id);if(!n)throw Error('时间线路径断链或跨会话。');nodeShape(n,c.id);if(n.fingerprint!==await messageFingerprint(n.message))throw Error('不可变节点内容校验失败。');if(n.role==='user'||n.role==='assistant')return {...n.message,archived:false};id=n.parentNodeId;}
+ const seen=new Set<string>();let id=t.headNodeId;while(id){if(seen.has(id))throw Error('时间线路径存在循环。');seen.add(id);const n=await db.pathNodes.get(id);if(!n)throw Error('时间线路径断链或跨会话。');nodeShape(n,c.id);if(n.fingerprint!==await messageFingerprint(n.message))throw Error('不可变节点内容校验失败。');if(includeHidden||n.role==='user'||n.role==='assistant')return {...n.message,archived:false};id=n.parentNodeId;}
 }
-async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPathNode[]=[]){
+/** IndexedDB can preserve explicit undefined fields while JSON backups omit them.
+ * Compare the same top-level representation used by the fingerprint, without
+ * serializing message bodies on the hot path. */
+function sameStoredMessage(a:Message,b:Message){
+ const normalized=(m:Message)=>Object.fromEntries(Object.entries({...m,archived:false}).filter(([,value])=>value!==undefined));
+ return dataEqual(normalized(a),normalized(b));
+}
+async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPathNode[]=[],knownVariants?:Map<string,MessageVariant>){
  const byMessage=new Map(prior.map(n=>[n.messageId,n]));
- const equal=(a:Message,b:Message)=>dataEqual({...a,archived:false},{...b,archived:false});
+ const equal=sameStoredMessage;
  const fingerprints=await batches(messages,async m=>{const old=byMessage.get(m.id);return old&&equal(old.message,m)?old.fingerprint:messageFingerprint(m);});
- const selected=messages.filter(m=>m.activeVariantId);const variants=await db.messageVariants.bulkGet(selected.map(m=>m.activeVariantId!));selected.forEach((m,i)=>{const v=variants[i];if(!v||v.conversationId!==c.id||v.messageId!==m.id)throw Error('消息版本引用缺失或跨会话。');});
- let candidates:Map<string,ConversationPathNode>|undefined,loaded=false;const key=(parent:string,fingerprint:string)=>JSON.stringify([parent,fingerprint]);
+ const selected=messages.filter(m=>m.activeVariantId),byVariant=knownVariants??new Map<string,MessageVariant>();
+ // Reuse source values already read under this SAME locked projection transaction.
+ // Missing rows still use the normal read and all ownership checks remain below.
+ const missing=selected.filter(m=>!byVariant.has(m.activeVariantId!));if(missing.length){const loaded=await db.messageVariants.bulkGet(missing.map(m=>m.activeVariantId!));loaded.forEach(v=>{if(v)byVariant.set(v.id,v);});}
+ selected.forEach(m=>{const v=byVariant.get(m.activeVariantId!);if(!v||v.conversationId!==c.id||v.messageId!==m.id)throw Error('消息版本引用缺失或跨会话。');});
+ let candidates:Map<string,ConversationPathNode|string>|undefined,loaded=false,lookups=0;const key=(parent:string,fingerprint:string)=>JSON.stringify([parent,fingerprint]);
  const fresh:ConversationPathNode[]=[],created:ConversationPathNode[]=[];let parent='';
  let deadline=performance.now()+6;for(let i=0;i<messages.length;i++){if(i%128===0&&performance.now()>=deadline){await chatYield();deadline=performance.now()+6;}
   const m=messages[i],fingerprint=fingerprints[i],old=byMessage.get(m.id);if(m.conversationId!==c.id)throw Error('消息作用域不匹配。');
   let node=old&&old.parentNodeId===parent&&equal(old.message,m)?old:undefined;
-  if(!node){if(!loaded){const graph=await scopedGraph(c.id);if(graph)candidates=new Map(graph.map(n=>[key(n.parentNodeId,n.fingerprint),n]));loaded=true;}
-   node=candidates?candidates.get(key(parent,fingerprint)):await db.pathNodes.where('[conversationId+parentNodeId+fingerprint]').equals([c.id,parent,fingerprint]).first();
+  if(!node){
+   // A normal append needs one indexed miss, not a scan of every branch.
+   // Large rewrites switch to a metadata-only candidate map after 16 lookups.
+   if(!loaded&&++lookups>16){const links=await scopedLinks(c.id);if(links)candidates=new Map([...links].map(([id,n])=>[key(n.parent,n.fingerprint),id]));loaded=true;}
+   const candidate=candidates?.get(key(parent,fingerprint));
+   node=candidates?(typeof candidate==='string'?await db.pathNodes.get(candidate):candidate):await db.pathNodes.where('[conversationId+parentNodeId+fingerprint]').equals([c.id,parent,fingerprint]).first();
    if(node&&!equal(node.message,m))throw Error('不可变节点内容校验失败。');
    if(!node){node={id:crypto.randomUUID(),conversationId:c.id,parentNodeId:parent,messageId:m.id,variantId:m.activeVariantId,role:m.role,message:{...m,archived:false},fingerprint,createdAt:Date.now()};created.push(node);candidates?.set(key(parent,fingerprint),node);}
   }
@@ -198,27 +261,74 @@ async function buildNodes(c:Conversation,messages:Message[],prior:ConversationPa
  * created IDs, unchanged old rows and a native indexed count. Every other case
  * retains the full reconciliation path (including edits and archived branches). */
 async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
- if(!await canReuseSourceCache())return;
- const cached=cachedTimelinePrefix(c.id),ids=appendedMessageIds(c.id);
- if(!cached?.valid||!ids?.size||cached.projection?.timelineId!==current.id||cached.projection.head!==current.headNodeId||cached.nodes.at(-1)?.id!==current.headNodeId)return;
- if(await db.messages.where('conversationId').equals(c.id).count()!==cached.nodes.length+ids.size)return;
+ const reusable=await canReuseSourceCache();
+ let cached=reusable?cachedTimelinePrefix(c.id):undefined;const metadata=reusable&&!cached?cachedTimelineProjection(c.id):undefined,proof=cached??metadata,ids=appendedMessageIds(c.id);
+ if(!ids?.size)return;let cold:Awaited<ReturnType<typeof readReferenceProjection>>;
+ let storedCount:number|undefined,lastTime:number;
+ if(proof){
+  const head=cached?cached.nodes.at(-1)?.id:metadata?.head,nodeCount=cached?.nodes.length??metadata?.nodeCount??Infinity;
+  if(!proof.valid||proof.projection?.timelineId!==current.id||proof.projection.head!==current.headNodeId||head!==current.headNodeId)return;
+  storedCount=proof.projection.storedCount;if(storedCount===undefined||!Number.isSafeInteger(storedCount)||storedCount<nodeCount)return;
+  lastTime=cached?cached.nodes.at(-1)?.message.createdAt??-Infinity:metadata?.lastCreatedAt??-Infinity;
+ }else{
+  cold=await readReferenceProjection(db,c.id,current.headNodeId,ids);if(!cold)return;
+  storedCount=cold.storedCount-ids.size;lastTime=cold.nodes.at(-1)?.message.createdAt??-Infinity;
+ }
+ // Archived branches are retained history, not unexplained active messages.
+ // Compare to the proved total, not the active path's smaller length.
+ if(await db.messages.where('conversationId').equals(c.id).count()!==storedCount+ids.size)return;
  const rows=await db.messages.bulkGet([...ids]);if(rows.some(m=>!m||m.conversationId!==c.id||m.archived||!['user','assistant'].includes(m.role)))return;
- const messages=(rows as Message[]).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));let time=cached.nodes.at(-1)?.message.createdAt??-Infinity;
+ const messages=(rows as Message[]).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));let time=lastTime;
  for(const m of messages){if(!Number.isFinite(m.createdAt)||m.createdAt<=time)return;time=m.createdAt;}
  const created:ConversationPathNode[]=[],fresh:ConversationPathNode[]=[];let parent=current.headNodeId??'';
  for(const original of messages){let m=original;if(m.activeVariantId){const v=await db.messageVariants.get(m.activeVariantId);if(!v||v.messageId!==m.id||v.conversationId!==c.id)throw Error('消息版本引用缺失或跨会话。');m={...m,content:v.content,userEdited:v.userEdited};}
   const fingerprint=await messageFingerprint(m);let node=await db.pathNodes.where('[conversationId+parentNodeId+fingerprint]').equals([c.id,parent,fingerprint]).first();
-  if(node&&!dataEqual(node.message,{...m,archived:false}))throw Error('不可变节点内容校验失败。');
+  if(node&&!sameStoredMessage(node.message,m))throw Error('不可变节点内容校验失败。');
   if(!node){node={id:crypto.randomUUID(),conversationId:c.id,parentNodeId:parent,messageId:m.id,variantId:m.activeVariantId,role:m.role,message:{...m,archived:false},fingerprint,createdAt:Date.now()};created.push(node);}nodeShape(node,c.id);fresh.push(node);parent=node.id;
  }
  if(created.length)await db.pathNodes.bulkAdd(created);const next={...current,headNodeId:parent,revision:current.revision+1};await db.timelines.put(next);
- cacheVerifiedTimeline(c.id,await immutableChatRows([...cached.nodes,...fresh],cached.nodes.length,chatRowChars(cached.nodes)),{timelineId:next.id,head:next.headNodeId});return next;
+ if(cached)cacheVerifiedTimeline(c.id,await immutableChatRows([...cached.nodes,...fresh],cached.nodes.length,chatRowChars(cached.nodes)),{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
+ else if(cold){cold.nodes.push(...fresh);cacheReferenceProjection(c.id,cold.nodes,{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});}
+ else if(metadata)cacheAppendedProjection(c.id,metadata,fresh,{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
+ return next;
+}
+/** Prepare a last-assistant replacement under the caller's write lock. The
+ * complete old path is still authenticated against its primary projection,
+ * variants and existing body keys; only the changed tip needs text hydration.
+ * Old/unsealed or historical targets retain the general reconciliation path.
+ * The returned capability cannot be used in a different transaction. */
+export async function prepareTimelineTipReplacement(id:string,messageId:string){
+ const owner=Dexie.currentTransaction;if(!owner||owner.mode!=='readwrite')throw Error('回复替换需要原写入事务。');
+ const c=await db.conversations.get(id),current=c?.activeTimelineId?await db.timelines.get(c.activeTimelineId):undefined;
+ if(!c||!current?.headNodeId)return;assertOwner(c,current);
+ const tip=await db.pathNodes.get(current.headNodeId);
+ if(!tip||tip.messageId!==messageId||tip.role!=='assistant')return;
+ nodeShape(tip,id);if(tip.fingerprint!==await messageFingerprint(tip.message))throw Error('不可变节点内容校验失败。');
+ const proof=await readReferenceProjection(db,id,current.headNodeId,new Set());if(!proof)return;
+ return async()=>{
+  if(Dexie.currentTransaction!==owner)throw Error('回复替换校验已离开原事务。');
+  const latest=await db.conversations.get(id),timeline=await db.timelines.get(current.id);
+  if(!latest||latest.activeTimelineId!==current.id||latest.timelineEpoch!==c.timelineEpoch||!timeline||timeline.headNodeId!==current.headNodeId||timeline.revision!==current.revision||await db.messages.where('conversationId').equals(id).count()!==proof.storedCount)throw Error('回复替换期间路径已变化。');
+  const row=await db.messages.get(messageId),v=row?.activeVariantId?await db.messageVariants.get(row.activeVariantId):undefined;
+  if(!row||row.archived||row.conversationId!==id||row.role!=='assistant'||row.createdAt!==tip.message.createdAt||!v||v.messageId!==messageId||v.conversationId!==id)throw Error('回复版本来源不匹配。');
+  const message={...row,content:v.content,userEdited:v.userEdited,archived:false},hash=await messageFingerprint(message);
+  let node=await db.pathNodes.where('[conversationId+parentNodeId+fingerprint]').equals([id,tip.parentNodeId,hash]).first();
+  if(node&&!sameStoredMessage(node.message,message))throw Error('不可变节点内容校验失败。');
+  if(!node){node={id:crypto.randomUUID(),conversationId:id,parentNodeId:tip.parentNodeId,messageId,variantId:message.activeVariantId,role:'assistant',message,fingerprint:hash,createdAt:Date.now()};await db.pathNodes.add(node);}
+  nodeShape(node,id);
+  const existing=(await db.timelines.where('conversationId').equals(id).toArray()).find(t=>t.status==='live'&&t.epoch===current.epoch&&t.headNodeId===node!.id);
+  const next=existing??{...current,id:crypto.randomUUID(),headNodeId:node.id,parentTimelineId:current.id,forkNodeId:tip.parentNodeId||undefined,parentRevisionAtFork:current.revision,revision:0,createdAt:Date.now(),reason:'regenerate' as const};
+  if(!existing)await db.timelines.add(next);await db.conversations.update(id,{activeTimelineId:next.id});
+  proof.nodes[proof.nodes.length-1]=node;cacheReferenceProjection(id,proof.nodes,{timelineId:next.id,head:node.id,storedCount:proof.storedCount});await updateContactPreview(id,next);return next;
+ };
 }
 /** Must be called inside the same write transaction as the legacy projection mutation. */
 export async function ensureTimelineInTransaction(id:string) {
+  installTimelineReadCache();
   const c=await db.conversations.get(id);if(!c)throw Error("会话不存在。");
   if(c.activeTimelineId){const t=await db.timelines.get(c.activeTimelineId);if(!t)throw Error("当前时间线缺失。");assertOwner(c,t);return t;}
-  const t:MemoryTimeline={id:crypto.randomUUID(),conversationId:id,characterId:c.characterId,spaceId:timelineSpace(c),worldId:c.worldId,epoch:c.timelineEpoch??0,headNodeId:(await buildNodes(c,await legacyActiveMessages(id))).headNodeId,revision:0,createdAt:Date.now(),status:"live",reason:"legacy-root"};
+  const projection=await readLegacyProjection(id);
+  const t:MemoryTimeline={id:crypto.randomUUID(),conversationId:id,characterId:c.characterId,spaceId:timelineSpace(c),worldId:c.worldId,epoch:c.timelineEpoch??0,headNodeId:(await buildNodes(c,projection.messages,[],projection.variants)).headNodeId,revision:0,createdAt:Date.now(),status:"live",reason:"legacy-root"};
   await db.timelines.add(t);await db.conversations.update(id,{activeTimelineId:t.id,timelineEpoch:t.epoch});return t;
 }
 export async function getCurrentTimeline(id:string) {return db.transaction("rw",timelineTables(),async()=>await ensureTimelineInTransaction(id));}
@@ -243,21 +353,32 @@ async function updateContactPreview(id:string,t:MemoryTimeline){
 export async function commitTimelineProjection(id:string,reason:MemoryTimeline["reason"],detached=false) {
   const current=await ensureTimelineInTransaction(id),c=(await db.conversations.get(id))!;
   if(reason==='append'&&!detached){const fast=await tryAppendProjection(c,current);if(fast){await updateContactPreview(id,fast);return fast;}}
-  const old=await nodesForHead(id,current.headNodeId,true),messages=await legacyActiveMessages(id),built=await buildNodes(c,messages,old),headNodeId=built.headNodeId;
-  if(headNodeId===current.headNodeId){cacheVerifiedTimeline(id,await immutableChatRows(built.nodes),{timelineId:current.id,head:headNodeId});await updateContactPreview(id,current);return current;}
+  const old=await nodesForHead(id,current.headNodeId,true),projection=await readLegacyProjection(id),messages=projection.messages,built=await buildNodes(c,messages,old,projection.variants),headNodeId=built.headNodeId;
+  if(headNodeId===current.headNodeId){cacheVerifiedTimeline(id,await immutableChatRows(built.nodes),{timelineId:current.id,head:headNodeId,storedCount:await db.messages.where('conversationId').equals(id).count()});await updateContactPreview(id,current);return current;}
   const fresh=await immutableChatRows(built.nodes);let prefix=0;while(prefix<old.length&&prefix<fresh.length&&old[prefix].id===fresh[prefix].id)prefix++;
-  if(reason==="append"&&prefix===old.length){const next={...current,headNodeId,revision:current.revision+1};await db.timelines.put(next);cacheVerifiedTimeline(id,fresh,{timelineId:next.id,head:headNodeId});await updateContactPreview(id,next);return next;}
+  if(reason==="append"&&prefix===old.length){const next={...current,headNodeId,revision:current.revision+1};await db.timelines.put(next);cacheVerifiedTimeline(id,fresh,{timelineId:next.id,head:headNodeId,storedCount:await db.messages.where('conversationId').equals(id).count()});await updateContactPreview(id,next);return next;}
   const existing=(await db.timelines.where("conversationId").equals(id).toArray()).find(t=>t.status==="live"&&t.epoch===current.epoch&&t.headNodeId===headNodeId&&(!detached||t.reason==="legacy-snapshot"));
   const next:MemoryTimeline=existing??{...current,id:crypto.randomUUID(),headNodeId,parentTimelineId:detached?undefined:current.id,forkNodeId:detached?undefined:old[prefix-1]?.id,parentRevisionAtFork:detached?undefined:current.revision,revision:0,createdAt:Date.now(),reason:detached?"legacy-snapshot":reason};
   if(!existing)await db.timelines.add(next);
-  await db.conversations.update(id,{activeTimelineId:next.id});cacheVerifiedTimeline(id,fresh,{timelineId:next.id,head:headNodeId});await updateContactPreview(id,next);return next;
+  await db.conversations.update(id,{activeTimelineId:next.id});cacheVerifiedTimeline(id,fresh,{timelineId:next.id,head:headNodeId,storedCount:await db.messages.where('conversationId').equals(id).count()});await updateContactPreview(id,next);return next;
 }
 async function projectTimeline(id:string,t:MemoryTimeline) {
   const rows=await resolveTimelinePath(id,t.id);
   await db.messages.where("conversationId").equals(id).modify({archived:true});
-  for(const row of rows){const old=await db.messages.get(row.id);if(old&&old.conversationId!==id)throw Error("消息 ID 跨会话冲突。");
-    if(row.activeVariantId){const v=await db.messageVariants.get(row.activeVariantId);if(v&&(v.conversationId!==id||v.messageId!==row.id))throw Error("版本 ID 跨会话冲突。");await db.messageVariants.put({...v,id:row.activeVariantId,conversationId:id,messageId:row.id,content:row.content,source:v?.source??"legacy",createdAt:v?.createdAt??row.createdAt,userEdited:row.userEdited,replyInterruption:row.replyInterruption});}
-    await db.messages.put({...row,archived:false});
+  for(let offset=0;offset<rows.length;offset+=128){
+    const batch=rows.slice(offset,offset+128),old=await db.messages.bulkGet(batch.map(row=>row.id));
+    const withVersions=batch.filter(row=>row.activeVariantId),versions=await db.messageVariants.bulkGet(withVersions.map(row=>row.activeVariantId!));
+    const versionOwners=new Map<string,string>();
+    for(let i=0;i<batch.length;i++)if(old[i]&&old[i]!.conversationId!==id)throw Error("消息 ID 跨会话冲突。");
+    const writes=withVersions.map((row,i)=>{
+      const v=versions[i],key=row.activeVariantId!;
+      if(v&&(v.conversationId!==id||v.messageId!==row.id)||versionOwners.has(key)&&versionOwners.get(key)!==row.id)throw Error("版本 ID 跨会话冲突。");
+      versionOwners.set(key,row.id);
+      return {...v,id:key,conversationId:id,messageId:row.id,content:row.content,source:v?.source??"legacy" as const,createdAt:v?.createdAt??row.createdAt,userEdited:row.userEdited,replyInterruption:row.replyInterruption};
+    });
+    if(writes.length)await db.messageVariants.bulkPut(writes);
+    await db.messages.bulkPut(batch.map(row=>({...row,archived:false})));
+    if(offset+128<rows.length)await chatYield();
   }
 }
 export async function switchTimeline(id:string,timelineId:string) {

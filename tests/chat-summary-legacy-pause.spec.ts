@@ -1,0 +1,7 @@
+import {test,expect} from '@playwright/test';
+import {seedPerformance} from './performanceFixture';
+test('旧会话已暂停总结不得先迁移整段聊天再判断暂停',async({page})=>{
+ const id=await seedPerformance(page,40);let calls=0;await page.route('https://**',route=>{calls++;return route.abort();});
+ const result=await page.evaluate(async id=>{const {db}=await import('/src/store.ts');await db.conversations.update(id,{activeTimelineId:undefined,timelineEpoch:undefined});await db.pathNodes.where('conversationId').equals(id).delete();await db.timelines.where('conversationId').equals(id).delete();const scope=await(await import('/src/memoryStore.ts')).getMemoryScope(id);const state:any={version:1,enabled:true,interval:20,revision:0,receipts:[],requiresManualResume:true,job:{id:'paused-job',scope,epoch:0,timelineId:'legacy',snapshotHeadId:'old',throughNodeId:'old',status:'failed',startedAt:Date.now(),finishedAt:Date.now(),leaseUntil:0,error:'provider',failureKind:'quota'}};await db.conversations.update(id,{memorySummary:state});await(await import('/src/memorySummary.ts')).runMemorySummary(scope,false);const c=(await db.conversations.get(id))!;return {active:c.activeTimelineId??null,nodes:await db.pathNodes.where('conversationId').equals(id).count(),timelines:await db.timelines.where('conversationId').equals(id).count(),messages:await db.messages.where('conversationId').equals(id).count(),unchanged:JSON.stringify(c.memorySummary)===JSON.stringify(state)};},id);
+ expect(result).toEqual({active:null,nodes:0,timelines:0,messages:40,unchanged:true});expect(calls).toBe(0);
+});
