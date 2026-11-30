@@ -62,6 +62,8 @@ export interface DesktopItem {
   icon?: string;
 }
 export interface Theme {
+  /** User-defined worldbook prompt preset; persisted in the existing theme store. */
+  lorePromptPreset?: import('./loreEngine').LorePromptPreset;
   stickers?: import('./stickerLibrary').Sticker[];
   magnetTaxonomy?: import('./memoryMagnetTagger').TagTaxonomy;
   chatMessageBanners?: boolean;
