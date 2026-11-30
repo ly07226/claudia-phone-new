@@ -79,7 +79,7 @@ function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number,
   const fail = (reason:LoreSkipReason) => ({eligible:false,diagnostic:{...d,reason}});
   if (!b.enabled) return fail("book-disabled");
   if (!e.enabled) return fail("entry-disabled");
-  if (e.compatibilityIssues.length) return fail("compatibility-paused");
+  // Legacy import warnings do not disable an otherwise valid upstream entry.
   const messages = e.constant ? [] : loreScanMessages(e,b,h);
   d.scannedMessageCount = messages.length;
   const contextText = messages.map(m => m.content).join("\n");
@@ -164,9 +164,8 @@ export function planLore(candidates:LoreCandidate[],history:Message[],remainingB
     // Persistent instructions are indivisible: extracting a keyword-matched
     // sentence can drop a nearby prohibition or exception and invert the rule.
     // Optional reference entries may still use passage retrieval.
-    const effective={...entry,content:entry.constant
-      ? (entry.content.length+2<=available?entry.content:'')
-      : retrieveLorePassages(entry.content,history,Math.max(0,available-2))};
+    // Upstream inserts whole activated entries; never rewrite or excerpt their text.
+    const effective={...entry,content:entry.content.length+2<=available?entry.content:""};
     const cost=effective.content.length+2,bookUsed=used.get(book.id)||0;
     if(!effective.content.trim()){d.reason="context-budget";continue;}
     if(entry.constant && total+cost>remainingBudget) {
