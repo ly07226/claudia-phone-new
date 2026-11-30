@@ -40,6 +40,23 @@ function scanBuffer(messages: Message[], foldCase = false) {
   });
   return {text,spans};
 }
+// Adapted from Float Android isWorldBookEntryActivated, revision
+// f7e31bc3127b62114b1fae584ada70621491a0e5 (AGPL-3.0).
+// Matching is supplied by the bounded scanner / regex worker to preserve
+// existing entry semantics and avoid executing untrusted regex on the UI thread.
+export function floatActivationDecision(e: LoreEntry, primary: boolean[], secondary: boolean[], random: () => number): LoreSkipReason {
+  if (e.constant) return "injected";
+  if (!primary.some(Boolean)) return "primary-miss";
+  // Claudia compatibility: preserve existing selective secondary-key modes.
+  if (e.selective && e.secondaryKeys.length) {
+    const passes = [()=>secondary.some(Boolean),()=>!secondary.every(Boolean),()=>!secondary.some(Boolean),()=>secondary.every(Boolean)][e.selectiveLogic]?.() || false;
+    if (!passes) return "secondary-miss";
+  }
+  if (e.useProbability && typeof e.probability === "number" && e.probability < 100) {
+    if (e.probability <= 0 || random() * 100 >= e.probability) return "probability";
+  }
+  return "injected";
+}
 function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number, regex?: RegexHits) {
   const e = normalizeEntry(raw);
   const d: LoreDiagnostic = {entryId:e.id,lorebookId:b.id,triggerMode:e.constant?"constant":e.triggerMode!,scanAssistant:e.constant || e.triggerMode === "instant" ? null : e.scanAssistant!,scannedMessageCount:0,matchedMessages:[],crossMessageMatch:false,attribution:"first-match-per-key",outcome:"skipped",completeness:"omitted",reason:"primary-miss"};
@@ -78,13 +95,9 @@ function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number,
       primary=e.primaryKeys.map(hit);secondary=e.secondaryKeys.map(hit);
       d.matchedMessages=[...matches.values()];
     }
-    if(!primary.some(Boolean)) return fail("primary-miss");
-    if(e.selective && e.secondaryKeys.length) {
-      const passes = [()=>secondary.some(Boolean),()=>!secondary.every(Boolean),()=>!secondary.some(Boolean),()=>secondary.every(Boolean)][e.selectiveLogic]?.() || false;
-      if(!passes) return fail("secondary-miss");
-    }
+    const decision = floatActivationDecision(e, primary, secondary, random);
+    if (decision !== "injected") return fail(decision);
   }
-  if(!e.constant && e.useProbability && !(e.probability!>=100 || (e.probability!>0 && random()<e.probability!/100))) return fail("probability");
   return {eligible:true,diagnostic:d};
 }
 export function entryActive(raw:LoreEntry,b:Lorebook,h:Message[],random:()=>number=Math.random,regex?:RegexHits) {
