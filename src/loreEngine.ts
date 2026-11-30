@@ -220,9 +220,9 @@ export function injectLore(
     content: expand(e.content),
   });
   const before = ordered(active.filter(e => e.insertionPosition === "before-profile"));
-  const after = ordered(active.filter(e => e.insertionPosition === "after-profile" ||
-    e.insertionPosition === "before-conversation" ||
-    e.insertionPosition === "after-conversation"));
+  const after = ordered(active.filter(e => e.insertionPosition === "after-profile"));
+  const beforeConversation = ordered(active.filter(e => e.insertionPosition === "before-conversation"));
+  const afterConversation = ordered(active.filter(e => e.insertionPosition === "after-conversation"));
   const atDepth = ordered(active.filter(e => e.insertionPosition === "at-depth"));
   // Preset-driven marker placement: disabled markers stay disabled, and
   // the supplied prompt order determines where worldbook blocks appear.
@@ -251,6 +251,9 @@ export function injectLore(
   } else {
     result.push(...before.map(message),...after.map(message));
   }
+  // Conversation-relative positions are distinct from the character-profile
+  // marker slots; keep the stored history in its original order.
+  result.push(...beforeConversation.map(message));
   const slots: ContextMessage[][] = Array.from({length:history.length+1},()=>[]);
   for(const e of atDepth){
     const depth = Math.max(0,Math.floor(e.insertionDepth ?? 4));
@@ -261,6 +264,7 @@ export function injectLore(
     result.push(...slots[i],history[i]);
   }
   result.push(...slots[history.length]);
+  result.push(...afterConversation.map(message));
   return result;
 }
 export async function loreForConversation(
