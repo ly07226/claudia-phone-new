@@ -1,6 +1,6 @@
 import { db } from "./store";
 import { loreLimits, normalizeEntry, type Lorebook, type LoreEntry } from "./loreTypes";
-import { evaluateRegex, type RegexHits } from "./loreRegex";
+import type { RegexHits } from "./loreRegex";
 import type { Conversation, Message, ContextMessage } from "./chatTypes";
 export interface LoreMessageRef { id: string; role: "user" | "assistant" }
 export type LoreSkipReason = "injected" | "book-disabled" | "entry-disabled" | "compatibility-paused" | "no-user-message" | "regex-error" | "primary-miss" | "secondary-miss" | "probability" | "context-budget" | "book-budget";
@@ -17,90 +17,74 @@ export interface LoreDiagnostic {
   completeness: "full" | "partial" | "omitted";
   reason: LoreSkipReason;
 }
-const ref = (m: Message): LoreMessageRef => ({id:m.id,role:m.role as LoreMessageRef["role"]});
-export function loreScanMessages(raw: LoreEntry, book: Lorebook, history: Message[]) {
-  const e = normalizeEntry(raw);
-  if (e.constant) return [];
-  if (e.triggerMode === "instant") {
-    for (let i = history.length - 1; i >= 0; i--) {
-      if (history[i].role === "user") return [history[i]];
+// Activation and regex cache extracted from Float Android, revision
+// f7e31bc3127b62114b1fae584ada70621491a0e5, AGPL-3.0.
+// Adapter changes: local entry type and injectable randomness for tests.
+type ActivationEntry = { constant: boolean; key: string; use_regex: boolean; useProbability?: boolean; probability?: number };
+const ADHOC_REGEX_CACHE_LIMIT = 512;
+const adhocRegexCache = new Map<string, RegExp>();
+
+function cachedRegExp(source: string, flags: string): RegExp | null {
+    const key = `${flags}\x1f${source}`;
+    const cached = adhocRegexCache.get(key);
+    if (cached) {
+        cached.lastIndex = 0;
+        return cached;
     }
-    return [];
-  }
-  // Window first, then role filtering: scanDepth remains a message count, not user-turn count.
-  const depth = Math.max(0, Math.min(loreLimits.scanMessages, Math.trunc(e.scanDepth ?? book.scanDepth) || 0));
-  if (depth === 0) return [];
-  return history.slice(-depth).filter(m=>m.role === "user" || (e.scanAssistant && m.role === "assistant"));
+    try {
+        const compiled = new RegExp(source, flags);
+        if (adhocRegexCache.size >= ADHOC_REGEX_CACHE_LIMIT) adhocRegexCache.clear();
+        adhocRegexCache.set(key, compiled);
+        return compiled;
+    } catch {
+        return null;
+    }
 }
-function scanBuffer(messages: Message[], foldCase = false) {
-  let text = "";
-  const spans = messages.map((m, index) => {
-    if (index) text += "\n";
-    const start = text.length;
-    text += foldCase ? m.content.toLowerCase() : m.content;
-    return {...ref(m),start,end:text.length};
-  });
-  return {text,spans};
+
+export function isWorldBookEntryActivated(entry: ActivationEntry, contextText: string, random: () => number = Math.random): boolean {
+    if (entry.constant) return true;
+
+    // Key string is usually comma separated
+    const keys = entry.key.split(",").map(k => k.trim()).filter(Boolean);
+    if (keys.length === 0) return false;
+
+    let keyMatch = false;
+    if (entry.use_regex) {
+        keyMatch = keys.some(k => {
+            const regex = cachedRegExp(k, "i");
+            return regex ? regex.test(contextText) : false;
+        });
+    } else {
+        const lowerCtx = contextText.toLowerCase();
+        keyMatch = keys.some(k => lowerCtx.includes(k.toLowerCase()));
+    }
+
+    if (!keyMatch) return false;
+
+    // Probability gate: if useProbability is enabled, roll a random check
+    if (entry.useProbability && typeof entry.probability === "number" && entry.probability < 100) {
+        if (entry.probability <= 0) return false;
+        if (random() * 100 >= entry.probability) return false;
+    }
+
+    return true;
 }
-// Adapted from Float Android isWorldBookEntryActivated, revision
-// f7e31bc3127b62114b1fae584ada70621491a0e5 (AGPL-3.0).
-// Matching is supplied by the bounded scanner / regex worker to preserve
-// existing entry semantics and avoid executing untrusted regex on the UI thread.
-export function evaluateLoreActivation(e: LoreEntry, primary: boolean[], secondary: boolean[], random: () => number): LoreSkipReason {
-  if (e.constant) return "injected";
-  if (!primary.some(Boolean)) return "primary-miss";
-  // Claudia compatibility: preserve existing selective secondary-key modes.
-  if (e.selective && e.secondaryKeys.length) {
-    const passes = [()=>secondary.some(Boolean),()=>!secondary.every(Boolean),()=>!secondary.some(Boolean),()=>secondary.every(Boolean)][e.selectiveLogic]?.() || false;
-    if (!passes) return "secondary-miss";
-  }
-  if (e.useProbability && typeof e.probability === "number" && e.probability < 100) {
-    if (e.probability <= 0 || random() * 100 >= e.probability) return "probability";
-  }
-  return "injected";
+
+export function loreScanMessages(_raw: LoreEntry, _book: Lorebook, history: Message[]) {
+  return history.slice(-10);
 }
-function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number, regex?: RegexHits) {
+function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number, _regex?: RegexHits) {
   const e = normalizeEntry(raw);
-  const d: LoreDiagnostic = {entryId:e.id,lorebookId:b.id,triggerMode:e.constant?"constant":e.triggerMode!,scanAssistant:e.constant || e.triggerMode === "instant" ? null : e.scanAssistant!,scannedMessageCount:0,matchedMessages:[],crossMessageMatch:false,attribution:"first-match-per-key",outcome:"skipped",completeness:"omitted",reason:"primary-miss"};
+  const d: LoreDiagnostic = {entryId:e.id,lorebookId:b.id,triggerMode:e.constant?"constant":"history",scanAssistant:e.constant?null:true,scannedMessageCount:0,matchedMessages:[],crossMessageMatch:false,attribution:"unavailable",outcome:"skipped",completeness:"omitted",reason:"primary-miss"};
   const fail = (reason:LoreSkipReason) => ({eligible:false,diagnostic:{...d,reason}});
   if (!b.enabled) return fail("book-disabled");
   if (!e.enabled) return fail("entry-disabled");
   if (e.compatibilityIssues.length) return fail("compatibility-paused");
-  if (!e.constant) {
-    const messages = loreScanMessages(e,b,h);
-    d.scannedMessageCount = messages.length;
-    if(e.triggerMode === "instant" && !messages.length) return fail("no-user-message");
-    let primary:boolean[], secondary:boolean[];
-    if(e.regex) {
-      if(!regex || regex.error) return fail("regex-error");
-      primary=regex.primary;secondary=regex.secondary;
-      d.matchedMessages=(regex.matches || []).map(({id,role})=>({id,role}));
-      d.crossMessageMatch=regex.crossMessageMatch || false;
-      if(!regex.matches) d.attribution="unavailable";
-    } else {
-      // Normalize the scan window once; reuse it for every primary and secondary key.
-      const normalized = messages.map(m => ({ message: m, text: e.caseSensitive ? m.content : m.content.toLowerCase() }));
-      const matches = new Map<string,LoreMessageRef>();
-      const hit = (key: string) => {
-        const trimmed = key.trim();
-        if (!trimmed) return false;
-        const needle = e.caseSensitive ? trimmed : trimmed.toLowerCase();
-        let found = false;
-        for (const {message, text} of normalized) {
-          if (text.includes(needle)) {
-            matches.set(message.id, ref(message));
-            found = true;
-          }
-        }
-        return found;
-      };
-      primary = e.primaryKeys.map(hit);
-      secondary = e.secondaryKeys.map(hit);
-      d.matchedMessages=[...matches.values()];
-    }
-    const decision = evaluateLoreActivation(e, primary, secondary, random);
-    if (decision !== "injected") return fail(decision);
-  }
+  const messages = e.constant ? [] : loreScanMessages(e,b,h);
+  d.scannedMessageCount = messages.length;
+  const contextText = messages.map(m => m.content).join("\n");
+  const entry: ActivationEntry = {constant:!!e.constant,key:e.primaryKeys.join(","),use_regex:!!e.regex,useProbability:e.useProbability,probability:e.probability};
+  if (!isWorldBookEntryActivated(entry,contextText,random)) return fail("primary-miss");
   return {eligible:true,diagnostic:d};
 }
 export function entryActive(raw:LoreEntry,b:Lorebook,h:Message[],random:()=>number=Math.random,regex?:RegexHits) {
@@ -288,27 +272,11 @@ export async function loreForConversation(
   })));
   const candidates: LoreCandidate[] = bookEntries.flatMap(({book,entries}) =>
     entries.map(raw => ({entry:normalizeEntry(raw),book})));
-  const jobs = candidates
-    .filter(
-      ({ entry: e, book: b }) =>
-        b.enabled &&
-        e.enabled &&
-        !e.compatibilityIssues.length &&
-        e.regex &&
-        !e.constant,
-    )
-    .map(({ entry: e, book: b }) => ({
-      id: e.id,
-      ...scanBuffer(loreScanMessages(e, b, history)),
-      primary: e.primaryKeys,
-      secondary: e.secondaryKeys,
-      caseSensitive: e.caseSensitive,
-    }));
   return {...planLore(
     candidates,
     history,
     remainingBudget,
     random,
-    await evaluateRegex(jobs),
+    {},
   ), skippedBooks, entryScopes:Object.fromEntries(candidates.map(({entry,book})=>[entry.id,book.global?'global' as const:'world' as const]))};
 }
