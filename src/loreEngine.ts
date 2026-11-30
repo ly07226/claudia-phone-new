@@ -226,7 +226,10 @@ export function injectLore(
   const atDepth = ordered(active.filter(e => e.insertionPosition === "at-depth"));
   // Preset-driven marker placement: disabled markers stay disabled, and
   // the supplied prompt order determines where worldbook blocks appear.
-  const result: ContextMessage[] = [];
+  // The application relies on a stable first system message for Gemini,
+  // time, memory and sticker instructions. A preset may reorder/disable
+  // markers, but must never erase or demote the character's base system rules.
+  const result: ContextMessage[] = [{role:"system",content:system}];
   if (preset) {
     const promptById = new Map(preset.prompts.map(p => [p.identifier,p]));
     const order = preset.prompt_order?.length
@@ -237,13 +240,13 @@ export function injectLore(
       if (p.marker) {
         if (p.identifier === "worldInfoBefore") result.push(...before.map(message));
         else if (p.identifier === "worldInfoAfter") result.push(...after.map(message));
-        else if (p.identifier === "charDescription") result.push({role:"system",content:system});
+        // charDescription is already anchored as the first system message.
       } else if (p.content?.trim()) {
         result.push({role:p.role ?? "system",content:expand(p.content)});
       }
     }
   } else {
-    result.push(...before.map(message),{role:"system",content:system},...after.map(message));
+    result.push(...before.map(message),...after.map(message));
   }
   const slots: ContextMessage[][] = Array.from({length:history.length+1},()=>[]);
   for(const e of atDepth){
