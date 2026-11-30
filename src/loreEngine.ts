@@ -189,10 +189,15 @@ export function planLore(candidates:LoreCandidate[],history:Message[],remainingB
  * Legacy placement names are mapped at the boundary; stored records stay intact.
  * Source: vendor/float-android/llm-prompt-assembler.ts (AGPL-3.0).
  */
+export interface LorePromptPreset {
+  prompts: Array<{identifier:string;marker?:boolean;content?:string;enabled?:boolean;role?:"system"|"user"|"assistant"}>;
+  prompt_order?: Array<{identifier:string;enabled?:boolean}>;
+}
 export function injectLore(
   system: string,
   history: ContextMessage[],
   entries: LoreEntry[],
+  preset?: LorePromptPreset | null,
 ): ContextMessage[] {
   const active = entries.map(normalizeEntry).filter(e => e.content.trim());
   const ordered = (items: LoreEntry[]) => [...items].sort((a,b) =>
@@ -219,11 +224,27 @@ export function injectLore(
     e.insertionPosition === "before-conversation" ||
     e.insertionPosition === "after-conversation"));
   const atDepth = ordered(active.filter(e => e.insertionPosition === "at-depth"));
-  const result: ContextMessage[] = [
-    ...before.map(message),
-    {role:"system",content:system},
-    ...after.map(message),
-  ];
+  // Preset-driven marker placement: disabled markers stay disabled, and
+  // the supplied prompt order determines where worldbook blocks appear.
+  const result: ContextMessage[] = [];
+  if (preset) {
+    const promptById = new Map(preset.prompts.map(p => [p.identifier,p]));
+    const order = preset.prompt_order?.length
+      ? preset.prompt_order : preset.prompts.map(p => ({identifier:p.identifier,enabled:true}));
+    for (const item of order) {
+      const p = promptById.get(item.identifier);
+      if (!p || item.enabled === false || p.enabled === false) continue;
+      if (p.marker) {
+        if (p.identifier === "worldInfoBefore") result.push(...before.map(message));
+        else if (p.identifier === "worldInfoAfter") result.push(...after.map(message));
+        else if (p.identifier === "charDescription") result.push({role:"system",content:system});
+      } else if (p.content?.trim()) {
+        result.push({role:p.role ?? "system",content:expand(p.content)});
+      }
+    }
+  } else {
+    result.push(...before.map(message),{role:"system",content:system},...after.map(message));
+  }
   const slots: ContextMessage[][] = Array.from({length:history.length+1},()=>[]);
   for(const e of atDepth){
     const depth = Math.max(0,Math.floor(e.insertionDepth ?? 4));
