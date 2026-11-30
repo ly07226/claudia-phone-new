@@ -183,73 +183,46 @@ export function planLore(candidates:LoreCandidate[],history:Message[],remainingB
   }
   return {entries:selected,activated:selected.map(e=>e.id),diagnostics,regexErrors:Object.fromEntries(Object.entries(regex).filter(([,r])=>r.error).map(([id,r])=>[id,r.error]))};
 }
+/**
+ * Worldbook placement follows the upstream assembler's position classes:
+ * before-character, after-character, and depth-relative history injection.
+ * Legacy placement names are mapped at the boundary; stored records stay intact.
+ * Source: vendor/float-android/llm-prompt-assembler.ts (AGPL-3.0).
+ */
 export function injectLore(
   system: string,
   history: ContextMessage[],
   entries: LoreEntry[],
 ): ContextMessage[] {
-  // The selected list is already ranked by the activation planner.
-  // Keep it stable across insertion slots, and never inject empty text.
-  const sorted = entries.map(normalizeEntry).filter(e => e.content.trim().length > 0);
-  const own = (e: LoreEntry): ContextMessage => ({
-    role: e.role!,
+  const active = entries.map(normalizeEntry).filter(e => e.content.trim());
+  const ordered = (items: LoreEntry[]) => [...items].sort((a,b) =>
+    (Number(a.rawMetadata?.insertion_order ?? a.priority ?? 50) -
+     Number(b.rawMetadata?.insertion_order ?? b.priority ?? 50)));
+  const message = (e: LoreEntry): ContextMessage => ({
+    role: e.role ?? "system",
     content: e.content,
   });
-  // Preserve legacy default System profile placement inside the first system message.
-  const profileEntries = sorted.filter(
-    (e) =>
-      e.insertionPosition === "before-profile" ||
-      e.insertionPosition === "after-profile",
-  );
-  const splitProfile = profileEntries.some((e) => e.role !== "system");
-  const before = profileEntries.filter(
-    (e) => e.insertionPosition === "before-profile",
-  );
-  const after = profileEntries.filter(
-    (e) => e.insertionPosition === "after-profile",
-  );
-  const prefix: ContextMessage[] = splitProfile
-    ? [
-        { role: "system", content: "以下是当前会话的角色与设定资料。" },
-        ...before.map(own),
-        { role: "system", content: system },
-        ...after.map(own),
-      ]
-    : [
-        {
-          role: "system",
-          content: [
-            ...before.map((e) => e.content),
-            system,
-            ...after.map((e) => e.content),
-          ].join("\n\n"),
-        },
-      ];
-  const slots: Array<ContextMessage[]> = Array.from(
-    { length: history.length + 1 },
-    () => [],
-  );
-  for (const e of sorted) {
-    if (
-      e.insertionPosition === "before-profile" ||
-      e.insertionPosition === "after-profile"
-    ) {
-      continue;
-    }
-    const index =
-      e.insertionPosition === "after-conversation"
-        ? history.length
-        : e.insertionPosition === "at-depth"
-          ? Math.max(0, history.length - e.insertionDepth!)
-          : 0;
-    slots[index].push(own(e));
-  }
-  return [
-    ...prefix,
-    ...slots.flatMap((slot, i) =>
-      i < history.length ? [...slot, history[i]] : slot,
-    ),
+  const before = ordered(active.filter(e => e.insertionPosition === "before-profile"));
+  const after = ordered(active.filter(e => e.insertionPosition === "after-profile" ||
+    e.insertionPosition === "before-conversation" ||
+    e.insertionPosition === "after-conversation"));
+  const atDepth = ordered(active.filter(e => e.insertionPosition === "at-depth"));
+  const result: ContextMessage[] = [
+    ...before.map(message),
+    {role:"system",content:system},
+    ...after.map(message),
   ];
+  const slots: ContextMessage[][] = Array.from({length:history.length+1},()=>[]);
+  for(const e of atDepth){
+    const depth = Math.max(0,Math.floor(e.insertionDepth ?? 4));
+    const index = Math.max(0,history.length-depth);
+    slots[index].push(message(e));
+  }
+  for(let i=0;i<history.length;i++){
+    result.push(...slots[i],history[i]);
+  }
+  result.push(...slots[history.length]);
+  return result;
 }
 export async function loreForConversation(
   c: Conversation,
