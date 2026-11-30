@@ -1,4 +1,5 @@
 import { LoreDiagnostics } from "./LoreTriggerDiagnostics";
+import {loadLorePromptPreset,saveLorePromptPreset,resetLorePromptPreset} from "./lorePromptPresets";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import { evaluateRegex, regexError } from "./loreRegex";
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
@@ -24,6 +25,50 @@ const keyLines = (s: string, regex = false) =>
     .split(regex ? /\n/ : /\n|,|，/)
     .map((x) => x.trim())
     .filter(Boolean);
+function LorePresetEditor() {
+  const [json,setJson] = useState("");
+  const [open,setOpen] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState("");
+  useEffect(() => {
+    let alive=true;
+    void loadLorePromptPreset().then(p => {
+      if(alive)setJson(JSON.stringify(p,null,2));
+    }).catch(() => {if(alive)setNotice("预设读取失败");});
+    return () => {alive=false;};
+  },[]);
+  async function run(action:()=>Promise<void>) {
+    setBusy(true);setNotice("");
+    try {await action();} catch(e) {
+      setNotice(e instanceof Error?e.message:"预设操作失败");
+    } finally {setBusy(false);}
+  }
+  return <section className="card form" aria-label="提示词预设管理">
+    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      提示词预设管理 {open?"收起":"展开"}
+    </button>
+    {open && <>
+      <p className="hint">按 prompt_order 决定提示词和世界书标记的顺序；关闭条目后不会注入。修改前可复制 JSON 备份。</p>
+      <label>预设 JSON
+        <textarea aria-label="提示词预设 JSON" rows={12} spellCheck={false}
+          value={json} onChange={e=>setJson(e.target.value)}/>
+      </label>
+      <div className="actions">
+        <button type="button" disabled={busy} onClick={()=>void run(async()=>{
+          await saveLorePromptPreset(JSON.parse(json));
+          setJson(JSON.stringify(await loadLorePromptPreset(),null,2));
+          setNotice("预设已保存");
+        })}>保存预设</button>
+        <button type="button" disabled={busy} onClick={()=>void run(async()=>{
+          await resetLorePromptPreset();
+          setJson(JSON.stringify(await loadLorePromptPreset(),null,2));
+          setNotice("已恢复默认预设");
+        })}>恢复默认</button>
+      </div>
+      {notice && <p role="status">{notice}</p>}
+    </>}
+  </section>;
+}
 function LoreSwitch({
   label,
   checked,
@@ -1008,6 +1053,7 @@ export function Lorebooks() {
           {error}
         </p>
       )}
+      <LorePresetEditor />
       <LoreDiagnostics />
       <div className="lore-toolbar">
         <button
