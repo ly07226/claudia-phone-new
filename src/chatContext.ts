@@ -115,7 +115,8 @@ export async function buildContext(
   if(requestHistory.reduce((n,m)=>n+m.content.length,0)>contextLimits.historyChars)throw Error("聊天及引用内容超过24000字符安全上限，本次未请求模型；消息仍已保存。");
   // Route the live chat through the preset-driven worldbook assembler.
   // Keep a system instruction first for Gemini and existing time/memory injection.
-  const promptPreset = {
+  const savedPreset = (await db.themes.get("global"))?.lorePromptPreset;
+  const promptPreset = savedPreset ?? {
     prompts: [
       {identifier:"charDescription",marker:true},
       {identifier:"worldInfoBefore",marker:true},
