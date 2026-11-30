@@ -1,3 +1,4 @@
+import {measureChatPhase} from './chatReadPerformance';
 import {useChatDraft,ChatDraftInput,ChatDraftSend} from './ChatDraft';
 import {useChatHistoryWindow} from './useChatHistoryWindow';
 import {dataEqual} from './dataEqual';
@@ -159,10 +160,11 @@ export function Chat({ worldId }: { worldId?: string }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(()=>observeComposerDebug(),[]);
   const followBottom = useRef(true);
+  const readingAnchor=useRef<string|null>(null);
   const [bottomPanel,setBottomPanel]=useState<ChatBottomPanel>("none");
   const onBubbleReveal=useCallback(()=>{if(followBottom.current && historyRef.current)historyRef.current.scrollTop=historyRef.current.scrollHeight;},[]);
   const preserveTop = useRef<number | null>(null);
-  const historyWindow=useChatHistoryWindow(messages,historyRef,conversation?.id,followBottom);
+  const historyWindow=useChatHistoryWindow(messages,historyRef,conversation?.id,followBottom,readingAnchor);
   const [feedback, setFeedback] = useState("");
   const taskSequence = useRef(0);
   const scrollRequested = useRef(false);
@@ -195,7 +197,6 @@ export function Chat({ worldId }: { worldId?: string }) {
     }
     else if(savedScroll.current!==null){history.scrollTop=savedScroll.current;savedScroll.current=null;}
   },[management,historyWindow.start,historyWindow.end,messages]);
-  const readingAnchor=useRef<string|null>(null);
   const pendingQuoteJump=useRef<{id:string;part:BubblePart;quote?:MessageQuote}|null>(null);
   function locateQuote(id:string,part:BubblePart,quote?:MessageQuote){
     if(!messages.some(m=>m.id===id)&&displayHasMore.current){
@@ -598,7 +599,7 @@ export function Chat({ worldId }: { worldId?: string }) {
         await queueUserMessage(id, messageDraft, expectedPath,images,replyTo??undefined);
         recordKeyboardDebug('message-save-end',{flow,success:true,inputFocused:document.activeElement===inputRef.current});
         stored = true;
-        if(ownsView()){if(stickerText===undefined)imageDraft.clear();setReplyTo(null);await refresh(id, true);}
+        if(ownsView()){if(stickerText===undefined)imageDraft.clear();setReplyTo(null);const finishRefresh=measureChatPhase('ui-save-refresh');await refresh(id, true);finishRefresh?.();}
       } else {
         recordKeyboardDebug('ai-start',{flow,inputFocused:document.activeElement===inputRef.current,disabled:!!inputRef.current?.disabled});
         const task=startGenerationTask({conversation,expectedPath,text:messageDraft,retry,messageId:target?.id,allowArchive,images,replyTo:!retry&&!target?replyTo??undefined:undefined},()=>{

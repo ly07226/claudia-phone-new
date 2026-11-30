@@ -160,7 +160,7 @@ export async function collectUnreferencedChatBodies(database:Dexie,limit=32,afte
 const migrationKey=':canonical-chat-body-migration-v1';
 type Migration={seals?:number;id:string;table:number;after?:string;done:boolean;owner?:string;until?:number;converted:number};
 /** Conservative in-memory estimate without serializing bodies a second time. */
-function rawRowBytes(row:unknown){
+export function rawRowBytes(row:unknown){
  let bytes=0;const pending:unknown[]=[row],seen=new WeakSet<object>();
  while(pending.length){const value=pending.pop();if(typeof value==='string'){bytes+=value.length*2+8;continue;}if(!value||typeof value!=='object'){bytes+=8;continue;}if(seen.has(value))continue;seen.add(value);if(value instanceof ArrayBuffer||ArrayBuffer.isView(value)){bytes+=value.byteLength;continue;}if(typeof Blob!=='undefined'&&value instanceof Blob){bytes+=value.size;continue;}bytes+=32;for(const child of Object.values(value))pending.push(child);}
  return bytes;

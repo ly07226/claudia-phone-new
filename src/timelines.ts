@@ -292,6 +292,36 @@ async function tryAppendProjection(c:Conversation,current:MemoryTimeline){
  else if(metadata)cacheAppendedProjection(c.id,metadata,fresh,{timelineId:next.id,head:next.headNodeId,storedCount:storedCount+ids.size});
  return next;
 }
+/** Prepare a last-assistant replacement under the caller's write lock. The
+ * complete old path is still authenticated against its primary projection,
+ * variants and existing body keys; only the changed tip needs text hydration.
+ * Old/unsealed or historical targets retain the general reconciliation path.
+ * The returned capability cannot be used in a different transaction. */
+export async function prepareTimelineTipReplacement(id:string,messageId:string){
+ const owner=Dexie.currentTransaction;if(!owner||owner.mode!=='readwrite')throw Error('回复替换需要原写入事务。');
+ const c=await db.conversations.get(id),current=c?.activeTimelineId?await db.timelines.get(c.activeTimelineId):undefined;
+ if(!c||!current?.headNodeId)return;assertOwner(c,current);
+ const tip=await db.pathNodes.get(current.headNodeId);
+ if(!tip||tip.messageId!==messageId||tip.role!=='assistant')return;
+ nodeShape(tip,id);if(tip.fingerprint!==await messageFingerprint(tip.message))throw Error('不可变节点内容校验失败。');
+ const proof=await readReferenceProjection(db,id,current.headNodeId,new Set());if(!proof)return;
+ return async()=>{
+  if(Dexie.currentTransaction!==owner)throw Error('回复替换校验已离开原事务。');
+  const latest=await db.conversations.get(id),timeline=await db.timelines.get(current.id);
+  if(!latest||latest.activeTimelineId!==current.id||latest.timelineEpoch!==c.timelineEpoch||!timeline||timeline.headNodeId!==current.headNodeId||timeline.revision!==current.revision||await db.messages.where('conversationId').equals(id).count()!==proof.storedCount)throw Error('回复替换期间路径已变化。');
+  const row=await db.messages.get(messageId),v=row?.activeVariantId?await db.messageVariants.get(row.activeVariantId):undefined;
+  if(!row||row.archived||row.conversationId!==id||row.role!=='assistant'||row.createdAt!==tip.message.createdAt||!v||v.messageId!==messageId||v.conversationId!==id)throw Error('回复版本来源不匹配。');
+  const message={...row,content:v.content,userEdited:v.userEdited,archived:false},hash=await messageFingerprint(message);
+  let node=await db.pathNodes.where('[conversationId+parentNodeId+fingerprint]').equals([id,tip.parentNodeId,hash]).first();
+  if(node&&!sameStoredMessage(node.message,message))throw Error('不可变节点内容校验失败。');
+  if(!node){node={id:crypto.randomUUID(),conversationId:id,parentNodeId:tip.parentNodeId,messageId,variantId:message.activeVariantId,role:'assistant',message,fingerprint:hash,createdAt:Date.now()};await db.pathNodes.add(node);}
+  nodeShape(node,id);
+  const existing=(await db.timelines.where('conversationId').equals(id).toArray()).find(t=>t.status==='live'&&t.epoch===current.epoch&&t.headNodeId===node!.id);
+  const next=existing??{...current,id:crypto.randomUUID(),headNodeId:node.id,parentTimelineId:current.id,forkNodeId:tip.parentNodeId||undefined,parentRevisionAtFork:current.revision,revision:0,createdAt:Date.now(),reason:'regenerate' as const};
+  if(!existing)await db.timelines.add(next);await db.conversations.update(id,{activeTimelineId:next.id});
+  proof.nodes[proof.nodes.length-1]=node;cacheReferenceProjection(id,proof.nodes,{timelineId:next.id,head:node.id,storedCount:proof.storedCount});await updateContactPreview(id,next);return next;
+ };
+}
 /** Must be called inside the same write transaction as the legacy projection mutation. */
 export async function ensureTimelineInTransaction(id:string) {
   installTimelineReadCache();

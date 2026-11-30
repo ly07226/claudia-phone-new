@@ -6,7 +6,7 @@ const windowSize=60,overscan=15;
 type Anchor={id:string;top:number};
 /** One scrolling surface, bidirectional DOM recycling, measured variable-height
  * groups. Spacers never render a different bubble or store a second history. */
-export function useChatHistoryWindow(messages:Message[],ref:RefObject<HTMLDivElement|null>,scope:string|undefined,follow:MutableRefObject<boolean>){
+export function useChatHistoryWindow(messages:Message[],ref:RefObject<HTMLDivElement|null>,scope:string|undefined,follow:MutableRefObject<boolean>,readingAnchor?:MutableRefObject<string|null>){
  const measurements=useRef(new Map<string,number>()),previousScope=useRef(scope),previousLayout=useRef<HistoryLayout|undefined>(undefined);
  if(previousScope.current!==scope){measurements.current=new Map();previousLayout.current=undefined;previousScope.current=scope;}
  const layout=useMemo(()=>new HistoryLayout(messages.map(m=>m.id),measurements.current),[messages,scope]);
@@ -21,7 +21,7 @@ export function useChatHistoryWindow(messages:Message[],ref:RefObject<HTMLDivEle
  function measure(){const el=ref.current;if(!el)return;const entries=rows();const bottom=el.querySelector<HTMLElement>('[data-history-bottom]');for(let i=0;i<entries.length;i++){const row=entries[i],id=idOf(row),index=id?current.current.layout.positions.get(id):undefined;if(index===undefined||!id)continue;const first=row.previousElementSibling instanceof HTMLElement&&row.previousElementSibling.dataset.chatTimeFor===id?row.previousElementSibling:row;const next=entries[i+1];const nextId=next&&idOf(next);const edge=next?(next.previousElementSibling instanceof HTMLElement&&next.previousElementSibling.dataset.chatTimeFor===nextId?next.previousElementSibling:next):bottom;if(!edge)continue;const height=edge.getBoundingClientRect().top-first.getBoundingClientRect().top;if(height>0){measurements.current.set(id,height);current.current.layout.measure(index,height);}}}
  function choose(next:number,navigation=false){const state=current.current;next=Math.max(0,Math.min(next,Math.max(0,state.layout.ids.length-windowSize)));if(next===state.start)return;capture();navigating.current=navigation;setRange({scope:state.scope,start:next});}
  function reveal(index:number){if(index>=current.current.start&&index<current.current.end)return true;choose(index-overscan,true);return false;}
- function onScroll(){if(frame.current)return;frame.current=requestAnimationFrame(()=>{frame.current=0;const el=ref.current;if(!el||navigating.current)return;const state=current.current;const first=state.layout.indexAt(el.scrollTop),last=state.layout.indexAt(el.scrollTop+el.clientHeight);if(first<state.start+10&&state.start>0||last>state.end-10&&state.end<state.layout.ids.length)choose(first-overscan);});}
+ function onScroll(){if(frame.current)return;frame.current=requestAnimationFrame(()=>{frame.current=0;const el=ref.current;if(!el||navigating.current||readingAnchor?.current)return;const state=current.current;const first=state.layout.indexAt(el.scrollTop),last=state.layout.indexAt(el.scrollTop+el.clientHeight);if(first<state.start+10&&state.start>0||last>state.end-10&&state.end<state.layout.ids.length)choose(first-overscan);});}
  useLayoutEffect(()=>{
   const el=ref.current;if(!el)return;measure();
   if(anchor.current){const saved=anchor.current;const row=rows().find(r=>idOf(r)===saved.id);if(row&&!navigating.current)el.scrollTop+=row.getBoundingClientRect().top-el.getBoundingClientRect().top-saved.top;else if(navigating.current)el.scrollTop=layout.offset(start);anchor.current=null;}
