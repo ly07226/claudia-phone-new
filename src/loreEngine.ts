@@ -234,7 +234,10 @@ export function injectLore(
     const promptById = new Map(preset.prompts.map(p => [p.identifier,p]));
     const order = preset.prompt_order?.length
       ? preset.prompt_order : preset.prompts.map(p => ({identifier:p.identifier,enabled:true}));
+    const seen = new Set<string>();
     for (const item of order) {
+      if (seen.has(item.identifier)) continue;
+      seen.add(item.identifier);
       const p = promptById.get(item.identifier);
       if (!p || item.enabled === false || p.enabled === false) continue;
       if (p.marker) {
