@@ -198,9 +198,21 @@ export function injectLore(
   const ordered = (items: LoreEntry[]) => [...items].sort((a,b) =>
     (Number(a.rawMetadata?.insertion_order ?? a.priority ?? 50) -
      Number(b.rawMetadata?.insertion_order ?? b.priority ?? 50)));
+  // Resolve context macros at assembly time rather than rewriting stored lore.
+  const latest = (role: "user" | "assistant") =>
+    [...history].reverse().find(m => m.role === role)?.content ?? "";
+  const macroValues: Record<string,string> = {
+    char: system.match(/角色：([^\n]+)/)?.[1] ?? "",
+    user: "用户",
+    lastUserMessage: latest("user"),
+    lastCharMessage: latest("assistant"),
+    lastMessage: history.at(-1)?.content ?? "",
+  };
+  const expand = (value:string) => value.replace(/\{\{(char|user|lastUserMessage|lastCharMessage|lastMessage)\}\}/gi,
+    (original,name:string) => macroValues[Object.keys(macroValues).find(k => k.toLowerCase() === name.toLowerCase()) ?? ""] ?? original);
   const message = (e: LoreEntry): ContextMessage => ({
     role: e.role ?? "system",
-    content: e.content,
+    content: expand(e.content),
   });
   const before = ordered(active.filter(e => e.insertionPosition === "before-profile"));
   const after = ordered(active.filter(e => e.insertionPosition === "after-profile" ||
