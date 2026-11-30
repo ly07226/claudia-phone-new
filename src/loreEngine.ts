@@ -22,8 +22,10 @@ export function loreScanMessages(raw: LoreEntry, book: Lorebook, history: Messag
   const e = normalizeEntry(raw);
   if (e.constant) return [];
   if (e.triggerMode === "instant") {
-    const latest = [...history].reverse().find(m=>m.role === "user");
-    return latest ? [latest] : [];
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].role === "user") return [history[i]];
+    }
+    return [];
   }
   // Window first, then role filtering: scanDepth remains a message count, not user-turn count.
   const depth = Math.max(0, Math.min(loreLimits.scanMessages, Math.trunc(e.scanDepth ?? book.scanDepth) || 0));
@@ -44,7 +46,7 @@ function scanBuffer(messages: Message[], foldCase = false) {
 // f7e31bc3127b62114b1fae584ada70621491a0e5 (AGPL-3.0).
 // Matching is supplied by the bounded scanner / regex worker to preserve
 // existing entry semantics and avoid executing untrusted regex on the UI thread.
-export function floatActivationDecision(e: LoreEntry, primary: boolean[], secondary: boolean[], random: () => number): LoreSkipReason {
+export function evaluateLoreActivation(e: LoreEntry, primary: boolean[], secondary: boolean[], random: () => number): LoreSkipReason {
   if (e.constant) return "injected";
   if (!primary.some(Boolean)) return "primary-miss";
   // Claudia compatibility: preserve existing selective secondary-key modes.
@@ -76,26 +78,27 @@ function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number,
       d.crossMessageMatch=regex.crossMessageMatch || false;
       if(!regex.matches) d.attribution="unavailable";
     } else {
-      const buffer=scanBuffer(messages,!e.caseSensitive);
-      const matches=new Map<string,LoreMessageRef>();
-      const hit=(key:string)=>{
-        if(!key) return false;
-        const needle=e.caseSensitive?key:key.toLowerCase();
-        // Match within a single message only. Joining messages with newlines
-        // could fabricate a trigger across two unrelated turns.
-        let found=false;
-        for(const span of buffer.spans){
-          if(buffer.text.slice(span.start,span.end).includes(needle)){
-            matches.set(span.id,{id:span.id,role:span.role});
-            found=true;
+      // Normalize the scan window once; reuse it for every primary and secondary key.
+      const normalized = messages.map(m => ({ message: m, text: e.caseSensitive ? m.content : m.content.toLowerCase() }));
+      const matches = new Map<string,LoreMessageRef>();
+      const hit = (key: string) => {
+        const trimmed = key.trim();
+        if (!trimmed) return false;
+        const needle = e.caseSensitive ? trimmed : trimmed.toLowerCase();
+        let found = false;
+        for (const {message, text} of normalized) {
+          if (text.includes(needle)) {
+            matches.set(message.id, ref(message));
+            found = true;
           }
         }
         return found;
       };
-      primary=e.primaryKeys.map(hit);secondary=e.secondaryKeys.map(hit);
+      primary = e.primaryKeys.map(hit);
+      secondary = e.secondaryKeys.map(hit);
       d.matchedMessages=[...matches.values()];
     }
-    const decision = floatActivationDecision(e, primary, secondary, random);
+    const decision = evaluateLoreActivation(e, primary, secondary, random);
     if (decision !== "injected") return fail(decision);
   }
   return {eligible:true,diagnostic:d};
