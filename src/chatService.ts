@@ -19,7 +19,8 @@ import {
 } from "./messageOperations";
 import { db } from "./store";
 import type { Conversation, MessageQuote } from "./chatTypes";
-import { buildContext, contextLimits } from "./chatContext";
+import { contextLimits } from "./chatContext";
+import { buildLiveChatContext } from "./float/live-chat-context";
 import { requestReply,requestChatReply } from "./chatProvider";
 /** Separate authored roleplay inner voice from the visible reply in the SAME model call. */
 const HEART_OPEN='[心声]';
@@ -34,6 +35,11 @@ export function parseHeartVoice(raw:string){
  if(!text)return {text:'',heartVoice:undefined};
  return {text,heartVoice:voice?voice.slice(0,3000):undefined};
 }
+function assertConversationTarget(c:Conversation,characterId:string,worldId?:string){
+  if(c.characterId!==characterId||c.mode!==(worldId?'world':'daily')||(c.worldId||'')!==(worldId||''))
+    throw Error('会话与当前角色或聊天空间不匹配，未读取其他角色人设。');
+  return c;
+}
 export async function getConversation(characterId: string, worldId?: string) {
   const scopeKey=JSON.stringify([characterId,worldId?"world":"daily",worldId||""]);
   // Existing conversations are overwhelmingly the hot path. Opening one must
@@ -43,7 +49,7 @@ export async function getConversation(characterId: string, worldId?: string) {
     if(!(await db.characters.get(characterId)))throw Error("角色不存在。");
     if(worldId&&(!(await db.worlds.get(worldId))||!(await db.worldProfiles.where("[worldId+characterId]").equals([worldId,characterId]).first())))
       throw Error("请先关联此世界与角色。");
-    return existing;
+    return assertConversationTarget(existing,characterId,worldId);
   }
   // Only creation needs an atomic write transaction. Recheck inside the
   // transaction so concurrent navigation never creates duplicate scopes.
@@ -52,7 +58,7 @@ export async function getConversation(characterId: string, worldId?: string) {
     if(worldId&&(!(await db.worlds.get(worldId))||!(await db.worldProfiles.where("[worldId+characterId]").equals([worldId,characterId]).first())))
       throw Error("请先关联此世界与角色。");
     const current=await db.conversations.where("scopeKey").equals(scopeKey).first();
-    if(current)return current;
+    if(current)return assertConversationTarget(current,characterId,worldId);
     const now=Date.now();
     const created:Conversation={id:crypto.randomUUID(),scopeKey,characterId,mode:worldId?"world":"daily",...(worldId?{worldId}:{}),createdAt:now,updatedAt:now};
     await db.conversations.add(created);
@@ -233,7 +239,7 @@ async function generate(
     release = registerGeneration(id, abort, token);
     await options.onSaved?.({timelineId:c.activeTimelineId,epoch:c.timelineEpoch??0});
     const { config, key } = await resolveApi(c);
-    const context = await buildContext(c, options.messageId);
+    const context = await buildLiveChatContext(c, options.messageId);
     if (
       controller.signal.aborted ||
       (await db.conversations.get(id))?.sendingToken !== token
@@ -241,14 +247,17 @@ async function generate(
       throw Error("请求已取消，原消息和版本已保留。");
     if(options.continuation&&target){
       if(context.reduce((n,m)=>n+m.content.length,0)+target.content.length+300>contextLimits.historyChars+contextLimits.systemChars)throw Error('续接上下文超出安全预算，原回复已保留；未发出额外请求。');
-      context[0]={...context[0],content:context[0].content+'\n本次是用户主动要求续接已中断的同一条回复。仅返回接在原文末尾的新内容，不重述前文，不另起一个无关回复；原文未闭合的句子从断点继续。'};
+      context.unshift({role:'system',content:'本次是用户主动要求续接已中断的同一条回复。仅返回接在原文末尾的新内容，不重述前文，不另起一个无关回复；原文未闭合的句子从断点继续。'});
       context.push({role:'assistant',content:target.content},{role:'user',content:'[续接操作：请从上条角色回复的断点继续，仅输出后续文字。此操作不是新的剧情行动。]'});
-      if(context[0].content.length>contextLimits.systemChars)throw Error('续接系统上下文超出安全预算，原回复已保留；未发出额外请求。');
     }
     // One request, not a second heart-voice API call. Continuation stays plain text.
     if(!options.continuation){
       const heartInstruction='\n\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。';
-      if(context[0]?.role==='system'&&context[0].content.length+heartInstruction.length<=contextLimits.systemChars)context[0]={...context[0],content:context[0].content+heartInstruction};
+      const systemChars=context.filter(m=>m.role==='system').reduce((n,m)=>n+m.content.length,0);
+      if(systemChars+heartInstruction.length<=contextLimits.systemChars){
+        if(context[0]?.role==='system')context[0]={...context[0],content:context[0].content+heartInstruction};
+        else context.unshift({role:'system',content:heartInstruction});
+      }
     }
     const result=c.mode==='daily'?await requestChatReply(config,key,context,controller.signal):{text:await requestReply(config,key,context,controller.signal),interruption:undefined};
     interruption=result.interruption;

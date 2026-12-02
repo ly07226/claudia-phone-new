@@ -63,17 +63,16 @@ export function selectMemoryContext(entries:EffectiveMemory[],query:string,remai
  * For historical regeneration, an anchored fact must also exist in the request
  * prefix, not just somewhere in the full currently selected timeline.
  */
-export async function memoryContext(c:Conversation,requestPath:Message[],remainingChars:number){
- let status:MemoryContextTrace['status']='read-failed',failureStage='entries';let snapshot:Awaited<ReturnType<typeof memoryContextSnapshot>>|undefined;
- try{
+export async function readVerifiedMemoryInputs(c:Conversation,requestPath:Message[],onStage:(stage:string)=>void=()=>{}){
+ let snapshot:Awaited<ReturnType<typeof memoryContextSnapshot>>|undefined;
   const entries=await db.transaction('rw',[...timelineTables(),db.characters,db.worlds,db.worldProfiles],async()=>{
    const current=await db.conversations.get(c.id);
    if(!current)return []; // Digests and time reminders can still be injected without explicit memory entries.
    const scope=await getMemoryScope(c.id);
-   if(scope.characterId!==c.characterId||scope.mode!==c.mode||scope.worldId!==c.worldId||(scope.mode==='world'&&((c.activeTimelineId&&scope.timelineId!==c.activeTimelineId)||scope.epoch!==(c.timelineEpoch??0)))){status='scope-changed';throw Error('memory scope changed');}
+   if(scope.characterId!==c.characterId||scope.mode!==c.mode||scope.worldId!==c.worldId||(scope.mode==='world'&&((c.activeTimelineId&&scope.timelineId!==c.activeTimelineId)||scope.epoch!==(c.timelineEpoch??0)))){onStage('scope-changed');throw Error('memory scope changed');}
    snapshot=await memoryContextSnapshot(scope);const {entries}=snapshot;
    if(scope.mode==='daily'||!entries.length)return entries; // daily memories deliberately do not branch
-   const t=await db.timelines.get(scope.timelineId);if(!t){status='scope-changed';throw Error('memory path changed');}
+   const t=await db.timelines.get(scope.timelineId);if(!t){onStage('scope-changed');throw Error('memory path changed');}
    const proof=pathProvenance(requestPath),allowed=new Set<string>();
    if(Object.isFrozen(requestPath)&&proof?.timelineId===t.id&&proof.head===t.headNodeId&&proof.epoch===t.epoch&&proof.conversationId===c.id){for(const id of proof.nodeIds)allowed.add(id);}
    else{const nodes=await nodesForHead(c.id,t.headNodeId,true),requestById=new Map(requestPath.map(m=>[m.id,m]));for(const node of nodes){const m=requestById.get(node.messageId);if(m&&node.fingerprint===await messageFingerprint(m))allowed.add(node.id);}}
@@ -88,11 +87,11 @@ export async function memoryContext(c:Conversation,requestPath:Message[],remaini
   const query=[...recent,...pending.filter(m=>!recent.some(r=>r.id===m.id))].map(m=>m.content).join('\n');
   // A source edit/delete must invalidate every derived automatic fact before
   // selection, not just the visible text of the primary/secondary summary.
-  failureStage='receipt-scope';if(!snapshot)throw Error('missing memory snapshot');
+  onStage('receipt-scope');if(!snapshot)throw Error('missing memory snapshot');
   const receiptsForSource=snapshot.receipts;
   const validReceiptIds=new Set<string>();let verify:ReturnType<typeof summaryVerifier>|undefined;
   const requiredReceiptIds=new Set(entries.filter(e=>e.source==='auto'&&e.sourceReceiptId).map(e=>e.sourceReceiptId));
-  failureStage='receipt-verification';for(const receipt of receiptsForSource){
+  onStage('receipt-verification');for(const receipt of receiptsForSource){
    if(!receipt.shortSummary?.trim()&&!requiredReceiptIds.has(receipt.id))continue;
    if(['verified','legacy-verified'].includes(await(verify??=summaryVerifier(requestPath))(receipt)))validReceiptIds.add(receipt.id);
   }
@@ -110,6 +109,13 @@ export async function memoryContext(c:Conversation,requestPath:Message[],remaini
    if(index<4||(index+1)%5!==0)return true;
    return orderedReceipts.slice(index-4,index+1).every(r=>validReceiptIds.has(r.id));
   });
+  return {snapshot,entries,reliableEntries,query,validReceiptIds};
+}
+export async function memoryContext(c:Conversation,requestPath:Message[],remainingChars:number){
+ let status:MemoryContextTrace['status']='read-failed',failureStage='entries';let snapshot:Awaited<ReturnType<typeof memoryContextSnapshot>>|undefined;
+ try{
+  const verified=await readVerifiedMemoryInputs(c,requestPath,stage=>{failureStage=stage;if(stage==='scope-changed')status='scope-changed';});
+  const {entries,reliableEntries,query,validReceiptIds}=verified;snapshot=verified.snapshot;
   failureStage='selection';const tagData=await memoryTagSnapshot(snapshot.scope);const selected=selectMemoryContext(reliableEntries,query,remainingChars,tagData.records);
   const injectedCoreOrLong=selected.selected;
   let injectedMagnetic=0,injectedReceipts=0,injectedDigests=0;
