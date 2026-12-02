@@ -14,7 +14,7 @@ export function assertImageProvider(c:ApiConfig){
   if(/gpt-3\.5|embedding|whisper|(?:^|[-/])tts(?:$|[-/])|dall-e/i.test(c.model))throw Error('当前模型不支持图片聊天，请选择视觉模型。图片草稿仍保留。');
 }
 export function openaiMessages(messages:ContextMessage[]){return messages.map(m=>({role:m.role,content:m.images?.length?[...(m.content?[{type:'text',text:m.content}]:[]),...m.images.map(i=>({type:'image_url',image_url:{url:i.data}}))]:m.content}));}
-/** Gemini has one systemInstruction. In-history system entries degrade to labelled user context at the same slot. */
+import {buildGeminiContext} from './float/geminiContext';
 export function geminiMessages(messages: ContextMessage[]) {
   const contents: { role: "user" | "model"; parts: { text?: string; inlineData?: {mimeType:string;data:string} }[] }[] = [];
   for (const m of messages.slice(1)) {
@@ -74,16 +74,10 @@ async function requestReplyTransport(
   const url = gemini
     ? `${base}/models/${encodeURIComponent(c.model.replace(/^models\//, ""))}:generateContent`
     : `${base}/chat/completions`;
-  // Gemini supports exactly one systemInstruction. Preserve all system-role
-  // lore as actual system instruction rather than downgrading it to user text.
-  const geminiSystem=messages.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");
-  const geminiContext=gemini
-    ? [messages[0],...messages.slice(1).filter(m=>m.role!=="system")]
-    : messages;
+  const geminiBody = gemini ? buildGeminiContext(messages) : undefined;
   const body = gemini
     ? {
-        systemInstruction: { parts: [{ text: geminiSystem }] },
-        contents: geminiMessages(geminiContext),
+        ...geminiBody!,
         generationConfig: {
           temperature: c.temperature,
           maxOutputTokens: c.maxTokens,
@@ -99,7 +93,7 @@ async function requestReplyTransport(
         stream: false,
       };
   let response: Response;
-  recordRequestAttempt(messages,gemini?'gemini':'openai',gemini?['system',...body.contents!.map(m=>m.role==='model'?'assistant' as const:'user' as const)]:messages.map(m=>m.role));
+  recordRequestAttempt(messages,gemini?'gemini':'openai',geminiBody?[...(geminiBody.systemInstruction?['system' as const]:[]),...geminiBody.contents.map(m=>m.role==='model'?'assistant' as const:'user' as const)]:messages.map(m=>m.role));
   try {
     response = await transport.send(url, {
       method: "POST",

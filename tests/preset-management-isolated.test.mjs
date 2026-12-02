@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const cache=new Map();
+globalThis.window={localStorage:{getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v)}};
+const {readChatPresets,resolveChatPreset,importChatPreset,exportChatPreset}=require(`${process.argv[2]}/preset-management.js`);
+const p=importChatPreset('a',JSON.stringify({name:'自定义',prompts:[{identifier:'a',content:'{{user}}'},{identifier:'b',content:'{{char}}'}],prompt_order:[{identifier:'b',enabled:true},{identifier:'a',enabled:false}]}));
+assert.deepEqual(resolveChatPreset('a',p.id).prompt_order,p.prompt_order);
+assert.equal(JSON.parse(exportChatPreset('a',p.id)).prompts[0].content,'{{user}}');
+assert.ok(!readChatPresets('b').some(x=>x.id===p.id));
+assert.throws(()=>resolveChatPreset('b',p.id));
+assert.ok(resolveChatPreset('a').builtIn);
+assert.throws(()=>importChatPreset('a','invalid'));
+console.log('6 preset management assertions passed');
