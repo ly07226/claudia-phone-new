@@ -1,5 +1,7 @@
 # Float persona recovery: acceptance evidence
 
+> Historical first-round results at 226bb7c. See [the second-round attribution and regression report](pr126-regression-attribution-20261202.md) for the current fixes, all 19 failure classifications and final verification.
+
 ## Provenance and boundary
 
 The supplied `12.2.zip` (SHA256 `4598a1cd929faf91cdf0c4bdad4aa28a129c97de922752e6ef724ac88d42ebec`) was extracted without overwriting any existing checkout. Its top-level directory is `claudia-phone-new-main`; it contains no `.git`, so it cannot establish a historical HEAD or commit log. Its actual chatService does import and call buildLiveChatContext. No replacement Marker or preset system was written.
