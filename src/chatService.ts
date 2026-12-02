@@ -34,6 +34,14 @@ export function parseHeartVoice(raw:string){
  if(!text)return {text:'',heartVoice:undefined};
  return {text,heartVoice:voice?voice.slice(0,3000):undefined};
 }
+// scopeKey is an index lookup, not proof of the returned record's identity.
+// Reject inconsistent legacy/imported rows instead of reading another card or
+// silently rewriting the user's conversation and its history.
+function assertConversationTarget(c:Conversation,characterId:string,worldId?:string){
+  if(c.characterId!==characterId||c.mode!==(worldId?'world':'daily')||(c.worldId||'')!==(worldId||''))
+    throw Error('会话与当前角色或聊天空间不匹配，未读取其他角色人设。');
+  return c;
+}
 export async function getConversation(characterId: string, worldId?: string) {
   const scopeKey=JSON.stringify([characterId,worldId?"world":"daily",worldId||""]);
   // Existing conversations are overwhelmingly the hot path. Opening one must
@@ -43,7 +51,7 @@ export async function getConversation(characterId: string, worldId?: string) {
     if(!(await db.characters.get(characterId)))throw Error("角色不存在。");
     if(worldId&&(!(await db.worlds.get(worldId))||!(await db.worldProfiles.where("[worldId+characterId]").equals([worldId,characterId]).first())))
       throw Error("请先关联此世界与角色。");
-    return existing;
+    return assertConversationTarget(existing,characterId,worldId);
   }
   // Only creation needs an atomic write transaction. Recheck inside the
   // transaction so concurrent navigation never creates duplicate scopes.
@@ -52,7 +60,7 @@ export async function getConversation(characterId: string, worldId?: string) {
     if(worldId&&(!(await db.worlds.get(worldId))||!(await db.worldProfiles.where("[worldId+characterId]").equals([worldId,characterId]).first())))
       throw Error("请先关联此世界与角色。");
     const current=await db.conversations.where("scopeKey").equals(scopeKey).first();
-    if(current)return current;
+    if(current)return assertConversationTarget(current,characterId,worldId);
     const now=Date.now();
     const created:Conversation={id:crypto.randomUUID(),scopeKey,characterId,mode:worldId?"world":"daily",...(worldId?{worldId}:{}),createdAt:now,updatedAt:now};
     await db.conversations.add(created);
