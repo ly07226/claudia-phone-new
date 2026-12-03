@@ -1,0 +1,2995 @@
+{
+  "codeCommit": "0afd38ae56e38f3e0eeb83497e7ffa57879e61ef",
+  "mainBaseline": "2e914cc5a013729631b507cdb410281b530b3d20",
+  "node": "v24.19.0",
+  "npm": "11.9.0",
+  "modelValidation": "mocked HTTP only; no paid provider call",
+  "deviceValidation": "Chromium iPhone-sized viewports; no real iPhone/Safari",
+  "exitCodes": {
+    "typecheck": 0,
+    "build": 0,
+    "acceptance": 1
+  },
+  "total": 334,
+  "passed": 311,
+  "failed": 23,
+  "skipped": 0,
+  "groups": {
+    "chat-regression": {
+      "total": 288,
+      "passed": 269,
+      "failed": 19,
+      "skipped": 0
+    },
+    "native": {
+      "total": 39,
+      "passed": 39,
+      "failed": 0,
+      "skipped": 0
+    },
+    "legacy-lore": {
+      "total": 4,
+      "passed": 0,
+      "failed": 4,
+      "skipped": 0
+    },
+    "proactive": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "cases": [
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 3,
+      "column": 1,
+      "name": "纯函数：自然句、换行、动作与混合语言分段且逐字保真",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/chat-snapshot-metadata.spec.ts",
+      "line": 3,
+      "column": 1,
+      "name": "相同消息保留DOM，租约元数据更新立即解锁输入和重试",
+      "status": "passed",
+      "duration": "6.5s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 18,
+      "column": 54,
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 openai-compatible",
+      "status": "failed",
+      "duration": "6.7s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 13,
+      "column": 42,
+      "name": "双向回收及完整历史、气泡CSS和输入 100",
+      "status": "passed",
+      "duration": "8.0s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 68,
+      "column": 1,
+      "name": "同角色三空间真实请求上下文隔离、持久化、截断及删除范围",
+      "status": "passed",
+      "duration": "7.4s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 98,
+      "column": 1,
+      "name": "旧消息分组显示、用户不拆、单版本隐藏，多版本整组更新并持久化原文",
+      "status": "passed",
+      "duration": "8.7s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 18,
+      "column": 54,
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 gemini",
+      "status": "failed",
+      "duration": "4.9s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 43,
+      "column": 1,
+      "name": "确定性旧请求契约：基础提示/角色顺序不变；Story配置、节点及选项变化不影响World/Daily请求",
+      "status": "failed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 154,
+      "column": 1,
+      "name": "长按任意片段复制和编辑完整消息，删除仅作用于所选气泡并保留历史原文",
+      "status": "passed",
+      "duration": "10.7s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 151,
+      "column": 1,
+      "name": "无世界创建基础角色、无 API 引导、失败保留消息和重试、刷新记录",
+      "status": "passed",
+      "duration": "11.1s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 59,
+      "column": 1,
+      "name": "有效历史、选中回复版本及分支切换决定请求，不读取另一分支未来",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 232,
+      "column": 1,
+      "name": "2.3.4.3 短句直接分泡、连续标点闭合引号、动作及空白保真",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 70,
+      "column": 1,
+      "name": "ABCD来源分别标记世界书、记忆、历史与模型原始输出；不删改输出",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 254,
+      "column": 1,
+      "name": "v2 到 v3 保留所有旧表与凭据并只创建旧角色关联",
+      "status": "passed",
+      "duration": "5.1s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 13,
+      "column": 42,
+      "name": "双向回收及完整历史、气泡CSS和输入 1000",
+      "status": "passed",
+      "duration": "23.7s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 83,
+      "column": 1,
+      "name": "无ABCD输入时模型自行输出四项：诊断保留原始输出特征，不虚报Story污染",
+      "status": "passed",
+      "duration": "3.4s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 286,
+      "column": 1,
+      "name": "2.3.4.3 真机案例在 AI 显示两个气泡，用户仍为单气泡",
+      "status": "passed",
+      "duration": "6.0s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 384,
+      "column": 1,
+      "name": "API 选择优先级、停用不静默回退和重复会话唯一",
+      "status": "passed",
+      "duration": "4.0s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 298,
+      "column": 1,
+      "name": "独立标点行必须单独成气泡，后续正文另成气泡",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 91,
+      "column": 54,
+      "name": "Story实际生成保留结构协议且不读取Daily/World聊天记忆 openai-compatible",
+      "status": "passed",
+      "duration": "4.3s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 91,
+      "column": 54,
+      "name": "Story实际生成保留结构协议且不读取Daily/World聊天记忆 gemini",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 425,
+      "column": 1,
+      "name": "世界专属资料可编辑，共用基础角色不复制",
+      "status": "passed",
+      "duration": "7.2s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 315,
+      "column": 1,
+      "name": "独立问号气泡按字符收缩宽度，不随正文气泡拉伸",
+      "status": "passed",
+      "duration": "6.1s"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 102,
+      "column": 1,
+      "name": "真实时间：隔夜不清空话题记忆，也不强制重置场景",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 325,
+      "column": 1,
+      "name": "独立省略号及省略号感叹号必须各自成泡，且保留原文",
+      "status": "passed",
+      "duration": "2.0s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 463,
+      "column": 1,
+      "name": "并发发送受保护，取消与删除会话不产生孤立回复",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/bubbles.spec.ts",
+      "line": 346,
+      "column": 1,
+      "name": "字面反斜杠n不是换行，原文仍逐字保留",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 20,
+      "column": 45,
+      "name": "AI 动作边界逐字保留，用户同文不拆 \"\"",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/chat.spec.ts",
+      "line": 538,
+      "column": 1,
+      "name": "旧版本桥接不降级原库，v10桥接完整读取且聊天与旧数据不变",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/heart-voice.spec.ts",
+      "line": 5,
+      "column": 1,
+      "name": "heart voice is separated from dialogue in one model response",
+      "status": "passed",
+      "duration": "1ms"
+    },
+    {
+      "file": "tests/heart-voice.spec.ts",
+      "line": 10,
+      "column": 1,
+      "name": "truncated metadata never leaks into visible dialogue",
+      "status": "passed",
+      "duration": "0ms"
+    },
+    {
+      "file": "tests/heart-voice.spec.ts",
+      "line": 13,
+      "column": 1,
+      "name": "voice-only and truncated blocks never become dialogue",
+      "status": "passed",
+      "duration": "16ms"
+    },
+    {
+      "file": "tests/heart-voice.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "ordinary replies without heart metadata are unchanged",
+      "status": "passed",
+      "duration": "2ms"
+    },
+    {
+      "file": "tests/heart-voice.spec.ts",
+      "line": 21,
+      "column": 1,
+      "name": "heart voice is only mounted after the first bubble",
+      "status": "passed",
+      "duration": "10ms"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 20,
+      "column": 45,
+      "name": "AI 动作边界逐字保留，用户同文不拆 \"\\n\"",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "即时不追溯旧句，旧条目保留历史/AI；窗口先截取再排除AI",
+      "status": "failed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 20,
+      "column": 45,
+      "name": "AI 动作边界逐字保留，用户同文不拆 \"\\n\\n\\n\"",
+      "status": "passed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 30,
+      "column": 1,
+      "name": "英文动作、普通括号、跨 chunk 与旧删除引用兼容",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 34,
+      "column": 1,
+      "name": "返回列表、进入另一聊天及重进原聊天不取消或重复请求；两份结果分别保存",
+      "status": "passed",
+      "duration": "10.3s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "常驻独立、禁用/概率/辅助条件/预算诊断及元数据保真",
+      "status": "failed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 31,
+      "column": 1,
+      "name": "新旧Native与ST导入、导出往返保留模式；失败不写入",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 41,
+      "column": 1,
+      "name": "实际页面 AI 三泡、用户一泡、刷新保持一条完整原文及图片关联",
+      "status": "passed",
+      "duration": "7.3s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 44,
+      "column": 1,
+      "name": "组件卸载、桌面/设置切换及页面可见性变化保留任务，重挂载读取共享状态",
+      "status": "passed",
+      "duration": "6.3s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 43,
+      "column": 1,
+      "name": "真实上下文、正则来源、停用及角色/世界隔离，历史记录不变",
+      "status": "failed",
+      "duration": "3.5s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 53,
+      "column": 54,
+      "name": "openai-compatible 实际请求结束原因、手动续接同消息、保持原始版本和用户草稿",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 53,
+      "column": 1,
+      "name": "切换剧本世界不取消日常生成，不向当前世界串写；返回原空间读取完成回复",
+      "status": "passed",
+      "duration": "6.4s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 53,
+      "column": 54,
+      "name": "gemini 实际请求结束原因、手动续接同消息、保持原始版本和用户草稿",
+      "status": "passed",
+      "duration": "4.7s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 64,
+      "column": 1,
+      "name": "手机编辑器默认即时、旧条目历史可排除AI，诊断可读且不持久化",
+      "status": "passed",
+      "duration": "7.8s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 60,
+      "column": 1,
+      "name": "重进后主动停止取消原任务，迟到响应不保存；无自动重试",
+      "status": "passed",
+      "duration": "5.5s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 67,
+      "column": 1,
+      "name": "续接失败、重复点击、分支改变及不完整文本不冒充成功",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 75,
+      "column": 1,
+      "name": "长篇常驻规则优先完整注入，空间不足省略并明确诊断而不中断聊天",
+      "status": "failed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 75,
+      "column": 1,
+      "name": "SSE 跨 UTF8/括号边界、网络中断、未确认结束及输出限制保留所有增量",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 66,
+      "column": 1,
+      "name": "分支切换取消旧路径任务，迟到回复不能进入新路径或伪报成功",
+      "status": "passed",
+      "duration": "7.5s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 94,
+      "column": 1,
+      "name": "长篇关键词条目按相关片段检索，不暴露检索过程",
+      "status": "failed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 84,
+      "column": 1,
+      "name": "Daily 恢复原有回复长度请求：无新增简洁指导，人设与用户长内容要求完整保留",
+      "status": "failed",
+      "duration": "5.1s"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 110,
+      "column": 1,
+      "name": "Gemini 单系统指令序列化保留常驻资料和会话内容",
+      "status": "passed",
+      "duration": "3.4s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 74,
+      "column": 1,
+      "name": "离开页面时网络失败保留已存消息，返回显示失败并仅手动重试",
+      "status": "passed",
+      "duration": "7.8s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 91,
+      "column": 1,
+      "name": "正常未闭合括号不推断中断；HTTP/网络失败保留用户消息且不自动重试",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 97,
+      "column": 1,
+      "name": "中断标记及原文完整 ZIP 往返，不改变数据库版本或用户历史",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 80,
+      "column": 1,
+      "name": "刷新丢失运行进程时显示未确认状态，不重发；明确停止后才能手动恢复",
+      "status": "passed",
+      "duration": "5.8s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 107,
+      "column": 1,
+      "name": "续接精确去重与无新内容拒绝；不擅自补括号或改写前文",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 85,
+      "column": 1,
+      "name": "应用级重复启动守卫及历史重新生成仍只保存一个新版本，预览不重复调用",
+      "status": "passed",
+      "duration": "4.8s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 111,
+      "column": 1,
+      "name": "SSE 传输未结束的真实服务保存部分原文，不伪报正常完成",
+      "status": "passed",
+      "duration": "4.4s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 91,
+      "column": 1,
+      "name": "遗留请求租约到期后明确显示中断可能性，保持消息且不自动调用API",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 117,
+      "column": 1,
+      "name": "传输收到部分文本后超时，通过服务层保留断点并标为中断",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 131,
+      "column": 1,
+      "name": "续接期间路径改变，迟到结果不能覆盖任何分支",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 100,
+      "column": 1,
+      "name": "保存事务交出的路径身份稳定；后台超时保留用户消息且不重试、不伪报完成",
+      "status": "passed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 139,
+      "column": 1,
+      "name": "动作之间的纯标点、环境和心理片段逐字保留；说明括号不误拆",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 143,
+      "column": 1,
+      "name": "恢复原有篇幅行为仍保留预算安全：接近上限的人设与当前消息完整保留",
+      "status": "failed",
+      "duration": "2.0s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 106,
+      "column": 1,
+      "name": "聊天UI重新生成使用共享任务，停止后仍保留未发送的图片与文字草稿",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 147,
+      "column": 1,
+      "name": "手动续接保留未发送的图片与文字，图片不误入续接请求",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 112,
+      "column": 1,
+      "name": "重新生成离开后失败只更新原任务状态，不把旧页面错误显示到另一聊天",
+      "status": "passed",
+      "duration": "5.1s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 4,
+      "column": 54,
+      "name": "实际模型请求作用域隔离、核心长期注入、短期不重复 openai-compatible",
+      "status": "failed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/generation-tasks.spec.ts",
+      "line": 118,
+      "column": 1,
+      "name": "连续发送保存尚未完成时切换聊天，迟到保存回调不刷新或覆盖新聊天状态",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/memory-integrity.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "零相关长期不注入，核心独立优先；空查询不补入长期记忆",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 4,
+      "column": 54,
+      "name": "实际模型请求作用域隔离、核心长期注入、短期不重复 gemini",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 13,
+      "column": 42,
+      "name": "双向回收及完整历史、气泡CSS和输入 5000",
+      "status": "passed",
+      "duration": "1.6m"
+    },
+    {
+      "file": "tests/memory-integrity.spec.ts",
+      "line": 16,
+      "column": 1,
+      "name": "否定、主体、数字、时间及后置条件完整保留；超预算整条跳过不截断",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 5,
+      "column": 1,
+      "name": "outgoing request trace counts core and long facts without storing their text",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/memory-integrity.spec.ts",
+      "line": 30,
+      "column": 1,
+      "name": "预算边界不截断单条 JSON 事实，数据库原始记忆与版本不变",
+      "status": "failed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 31,
+      "column": 1,
+      "name": "世界分叉继承、父未来隔离、删除与历史重新生成边界",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "原版input宏收到真实主动消息操作输入并保存一次",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 32,
+      "column": 1,
+      "name": "预算优先核心、相关长期与确定排序；JSON逃逸及完整边界",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 5,
+      "column": 1,
+      "name": "已有表情包目录经预设参与真实HTTP，禁用预设后不额外追加",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 33,
+      "column": 1,
+      "name": "无记忆与读取失败安全降级，诊断无正文/原始异常，无跨作用域回退",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 6,
+      "column": 1,
+      "name": "原版角色名单宏读取原生角色名称，不读取其他人设正文",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 34,
+      "column": 54,
+      "name": "世界书、时间、引用、图片与记忆共存于实际请求 openai-compatible",
+      "status": "failed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 7,
+      "column": 1,
+      "name": "表情包标签中的描述宏保持字面值，不能绕过关闭的人设Marker",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 8,
+      "column": 1,
+      "name": "Gemini原版协议保留助手预填角色且不额外改写深度文本",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 34,
+      "column": 54,
+      "name": "世界书、时间、引用、图片与记忆共存于实际请求 gemini",
+      "status": "failed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 9,
+      "column": 1,
+      "name": "旧内置预设升级不重新打开用户关闭的人设Marker",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 35,
+      "column": 1,
+      "name": "实际上下文关键设定和当前输入优先，系统余量不足时不注入记忆",
+      "status": "failed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/native-preset-addons.spec.ts",
+      "line": 10,
+      "column": 1,
+      "name": "原生内部system/tool记录不伪装为用户聊天进入请求",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 9,
+      "column": 1,
+      "name": "手机原生世界书与条目 CRUD、启停、关键词编辑、导出",
+      "status": "failed",
+      "duration": "1.0m"
+    },
+    {
+      "file": "tests/native-preset-ui.spec.ts",
+      "line": 3,
+      "column": 30,
+      "name": "原生预设管理保存、导入导出、开关和窄屏 390",
+      "status": "passed",
+      "duration": "4.5s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 15,
+      "column": 54,
+      "name": "默认预设：长篇人设真实HTTP且仅一次 gemini",
+      "status": "passed",
+      "duration": "4.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 15,
+      "column": 54,
+      "name": "默认预设：长篇人设真实HTTP且仅一次 openai-compatible",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/native-preset-ui.spec.ts",
+      "line": 3,
+      "column": 30,
+      "name": "原生预设管理保存、导入导出、开关和窄屏 430",
+      "status": "passed",
+      "duration": "3.4s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 16,
+      "column": 42,
+      "name": "Marker关闭尊重配置 prompt",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 16,
+      "column": 42,
+      "name": "Marker关闭尊重配置 order",
+      "status": "passed",
+      "duration": "1.7s"
+    },
+    {
+      "file": "tests/native-preset-ui.spec.ts",
+      "line": 20,
+      "column": 1,
+      "name": "实际桌面设置入口：世界书新增、编辑、启停和原生导出仍可操作",
+      "status": "passed",
+      "duration": "5.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 17,
+      "column": 1,
+      "name": "缺失Marker不绕过自定义预设补入人设",
+      "status": "passed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/presentation-assets.spec.ts",
+      "line": 3,
+      "column": 1,
+      "name": "全局重载只加载被界面引用的聊天图片，保留全部数据库资源及稳定引用",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "自定义顺序、重复order及Marker占位正文：原版处理一次",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/presentation-assets.spec.ts",
+      "line": 17,
+      "column": 1,
+      "name": "动态高度索引保持精确前缀和及边界查找",
+      "status": "passed",
+      "duration": "1.9s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 19,
+      "column": 1,
+      "name": "仅在order声明的描述Marker按原版合成",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/presentation-assets.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "旧会话索引预览与完整路径一致：同时间排序、有效版本、忽略系统及用户伪版本",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/proactive-chat.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "主动消息只在等待时间到达后尝试一次，关闭时永不触发",
+      "status": "passed",
+      "duration": "1.8s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 20,
+      "column": 1,
+      "name": "最新卡片、角色与会话切换不复用旧人设",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 21,
+      "column": 1,
+      "name": "显式缺失预设不静默改用默认，不发请求",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 22,
+      "column": 1,
+      "name": "预设中没有复制人设正文",
+      "status": "passed",
+      "duration": "1.4s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 23,
+      "column": 1,
+      "name": "Daily与World切换：同卡片一次且仅World含专属设定",
+      "status": "passed",
+      "duration": "1.5s"
+    },
+    {
+      "file": "tests/proactive-chat.spec.ts",
+      "line": 21,
+      "column": 1,
+      "name": "主动消息通知为共享悬浮层，三秒后消失，不改动底层布局",
+      "status": "passed",
+      "duration": "5.8s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 24,
+      "column": 1,
+      "name": "非空order下重复prompts按原版取最后定义且order仅一次",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/proactive-chat.spec.ts",
+      "line": 34,
+      "column": 1,
+      "name": "主动消息采用到期定时器，不进行固定间隔轮询",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 25,
+      "column": 1,
+      "name": "后置Marker保持Gemini原版位置，不被提升到开头",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 8,
+      "column": 1,
+      "name": "默认关闭，启用时只存脱敏元数据；诊断不改变请求、记忆或持久化内容",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 26,
+      "column": 1,
+      "name": "已保存内置预设关闭Marker，不被默认回退重新打开",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 21,
+      "column": 1,
+      "name": "世界书触发、重复内容、插入角色/位置、跳过原因及预算可追踪，不自动去重或改写",
+      "status": "failed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 27,
+      "column": 1,
+      "name": "原版trim只去Marker外层尾空白，卡片原值与内部段落不改写",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 41,
+      "column": 1,
+      "name": "最终Provider角色变换及一次旧式role降级可观察；无额外重试、Key/URL/模型/错误正文不进入日志",
+      "status": "failed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 31,
+      "column": 54,
+      "name": "多世界书完整正文、命中隔离及宏：最终HTTP gemini",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 31,
+      "column": 54,
+      "name": "多世界书完整正文、命中隔离及宏：最终HTTP openai-compatible",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 52,
+      "column": 1,
+      "name": "内存只保留20次请求，来源超限有明确截断计数；失败只有类别和状态码",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 32,
+      "column": 1,
+      "name": "正则、无效正则、常驻概率及禁用书：同一原版激活逻辑",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 62,
+      "column": 1,
+      "name": "390px脱敏面板按需展开、可复制，不主动抢输入焦点或改变页面滚动",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 33,
+      "column": 1,
+      "name": "深度与优先级保持HTTP插入位置，非全部提升System前缀",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 5,
+      "column": 63,
+      "name": "openai-compatible 目标篇幅进入最终请求、Token 参数保持、短输出计数而不付费补字",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 34,
+      "column": 1,
+      "name": "世界专属书不会进入Daily，原数据不改写",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 5,
+      "column": 63,
+      "name": "openai 目标篇幅进入最终请求、Token 参数保持、短输出计数而不付费补字",
+      "status": "passed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 35,
+      "column": 1,
+      "name": "超过原固定门槛的卡片和用户输入不截断且只请求一次",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 5,
+      "column": 63,
+      "name": "gemini 目标篇幅进入最终请求、Token 参数保持、短输出计数而不付费补字",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 36,
+      "column": 1,
+      "name": "会话身份校验保留：错配索引不会读取错误角色",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 37,
+      "column": 1,
+      "name": "关闭全部预设不偷偷补人设或世界书",
+      "status": "passed",
+      "duration": "2.0s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 38,
+      "column": 1,
+      "name": "人设世界书记忆历史共同组装，关闭记忆Marker不绕过配置",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 12,
+      "column": 1,
+      "name": "实际生成20轮仍带早期事实和未完成伏笔；撤回与重生只从有效路径重建",
+      "status": "passed",
+      "duration": "6.6s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 39,
+      "column": 1,
+      "name": "记忆中的描述宏是字面事实，不能绕过关闭的人设Marker",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 87,
+      "column": 1,
+      "name": "常驻、命中、未命中、辅助逻辑、禁用、预算和世界隔离",
+      "status": "failed",
+      "duration": "1.0m"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 25,
+      "column": 36,
+      "name": "异常 length 保留原始接收文本于本地失败副本，不伪造节点或重试",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 40,
+      "column": 1,
+      "name": "长历史仅最近完整窗口，旧历史不替换当前人物正文",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 25,
+      "column": 36,
+      "name": "异常 sse 保留原始接收文本于本地失败副本，不伪造节点或重试",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 41,
+      "column": 1,
+      "name": "已知模型输出上限约束输出，不按统一字符门槛删人设",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 31,
+      "column": 1,
+      "name": "本地摘录保持原文否定和条件，不擅自总结；上下文在统一输入预算内，不修改旧节点",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 42,
+      "column": 1,
+      "name": "损坏预设不静默换默认并重新打开Marker，不发付费请求",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/native-preset-request.spec.ts",
+      "line": 43,
+      "column": 1,
+      "name": "原生默认预设不额外引入Android专属动作或固定字数限制",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 34,
+      "column": 50,
+      "name": "失败副本和有效历史 overwrite 恢复后摘录一致、无需生成或迁移",
+      "status": "passed",
+      "duration": "6.9s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 34,
+      "column": 50,
+      "name": "失败副本和有效历史 merge 恢复后摘录一致、无需生成或迁移",
+      "status": "passed",
+      "duration": "6.7s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 39,
+      "column": 1,
+      "name": "早期关系与后续兑现更新共同保留、原文排序，不把承诺或计划改写为事实",
+      "status": "passed",
+      "duration": "1.9s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 18,
+      "column": 152,
+      "name": "txt/invalid 上传至开场、连续游戏、重生回溯、刷新与跨浏览器存档，无审核依赖",
+      "status": "passed",
+      "duration": "15.2s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 43,
+      "column": 54,
+      "name": "openai-compatible 完整 SSE 正常完成，缺少usage不虚构输出Token数",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 43,
+      "column": 54,
+      "name": "gemini 完整 SSE 正常完成，缺少usage不虚构输出Token数",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 46,
+      "column": 54,
+      "name": "openai-compatible SSE usage 只记录实际数字，不泄露正文",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 46,
+      "column": 54,
+      "name": "gemini SSE usage 只记录实际数字，不泄露正文",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/story-depth.spec.ts",
+      "line": 49,
+      "column": 1,
+      "name": "未完成副本永不进入下一次请求或长期摘录，手动重试成功后清理副本",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 7,
+      "column": 1,
+      "name": "明确指令解析：指导覆盖旧人称，否定、例子、NPC说话不误当叙述指令",
+      "status": "passed",
+      "duration": "1.9s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 12,
+      "column": 121,
+      "name": "引号及归属对白不误判 你推开门。林安说：“我去看看，‘我会回来’是我的承诺。”",
+      "status": "passed",
+      "duration": "2.0s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 12,
+      "column": 121,
+      "name": "引号及归属对白不误判 你看着门上的“我”字，稍作停留。",
+      "status": "passed",
+      "duration": "2.1s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 18,
+      "column": 152,
+      "name": "md/plain 上传至开场、连续游戏、重生回溯、刷新与跨浏览器存档，无审核依赖",
+      "status": "passed",
+      "duration": "16.2s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 12,
+      "column": 121,
+      "name": "引号及归属对白不误判 你停下脚步。林安说：我来开门。",
+      "status": "passed",
+      "duration": "2.4s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 12,
+      "column": 121,
+      "name": "引号及归属对白不误判 你停下脚步。林安说：\"I can help. 我来开门。\"",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 16,
+      "column": 1,
+      "name": "不能用未闭合引号隐藏第一人称；合法NPC结构化对白单独排除",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 20,
+      "column": 63,
+      "name": "openai-compatible 人称偏差只记录，一次请求，单次指导提交后才消耗",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 20,
+      "column": 63,
+      "name": "openai 人称偏差只记录，一次请求，单次指导提交后才消耗",
+      "status": "passed",
+      "duration": "1.8s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 20,
+      "column": 63,
+      "name": "gemini 人称偏差只记录，一次请求，单次指导提交后才消耗",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 27,
+      "column": 64,
+      "name": "风格偏差 perspective 不阻断，成功才消耗指导并可备份恢复",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 18,
+      "column": 152,
+      "name": "docx/none 上传至开场、连续游戏、重生回溯、刷新与跨浏览器存档，无审核依赖",
+      "status": "passed",
+      "duration": "17.4s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 27,
+      "column": 64,
+      "name": "风格偏差 length 不阻断，成功才消耗指导并可备份恢复",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 210,
+      "column": 1,
+      "name": "ST 适配、未知字段、预览确认、失败保护与 Native 往返",
+      "status": "failed",
+      "duration": "1.0m"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 27,
+      "column": 1,
+      "name": "模型超时不锁向导，暂停中的整理可直接离开，未完成配置不影响原文创建",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 27,
+      "column": 64,
+      "name": "风格偏差 dialogue 不阻断，成功才消耗指导并可备份恢复",
+      "status": "passed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 30,
+      "column": 1,
+      "name": "未完成的旧人工审核、损坏智能结果、旧JSON配置均退回原文，创建幂等不受迟到分析改变",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 13,
+      "column": 42,
+      "name": "双向回收及完整历史、气泡CSS和输入 10000",
+      "status": "passed",
+      "duration": "2.5m"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 33,
+      "column": 1,
+      "name": "默认篇幅仅为目标不触发补字；显式约1000允许20%范围并只检查body",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 33,
+      "column": 1,
+      "name": "开场输出失败只停在第五步，原文和世界保留；主动重试成功，不回到第一步锁死",
+      "status": "passed",
+      "duration": "4.8s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 37,
+      "column": 48,
+      "name": "有效指导覆盖旧第二人称为 first，不会改写世界设定",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 17,
+      "column": 1,
+      "name": "元数据变化不重读历史，节点篡改及事务回滚不会被缓存掩盖",
+      "status": "passed",
+      "duration": "5.2s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 37,
+      "column": 48,
+      "name": "有效指导覆盖旧第二人称为 third，不会改写世界设定",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 36,
+      "column": 30,
+      "name": "无分析直接继续 390px：按钮、滚动、缩小视口及普通文案",
+      "status": "passed",
+      "duration": "4.5s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 42,
+      "column": 1,
+      "name": "显式约1000字覆盖详细篇幅目标，不足仅记录且不改变输出Token配置",
+      "status": "passed",
+      "duration": "2.0s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 21,
+      "column": 42,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 100",
+      "status": "passed",
+      "duration": "6.4s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 47,
+      "column": 1,
+      "name": "自由行动和选项作为尝试完整传递，NPC可合理阻碍，不擅自变成成功或同意",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 36,
+      "column": 30,
+      "name": "无分析直接继续 430px：按钮、滚动、缩小视口及普通文案",
+      "status": "passed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 52,
+      "column": 1,
+      "name": "不可能的量化指导不阻断可玩正文，不自动补字",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 56,
+      "column": 62,
+      "name": "单次生成期间 cancel 仍使用同一租约、取消信号和总期限",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 39,
+      "column": 1,
+      "name": "整理请求尚未返回时直接下一步，不等待超时，也不把迟到结果带入游戏",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 56,
+      "column": 62,
+      "name": "单次生成期间 concurrent 仍使用同一租约、取消信号和总期限",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 42,
+      "column": 1,
+      "name": "辅助分析数据库不可用时仍可直接创建并生成，不绕过主库和归档完整性检查",
+      "status": "passed",
+      "duration": "2.3s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 56,
+      "column": 62,
+      "name": "单次生成期间 timeout 仍使用同一租约、取消信号和总期限",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 45,
+      "column": 1,
+      "name": "原文模式不强制秘密审核或伪造知情范围；归档被篡改或混入机制仍拒绝",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 21,
+      "column": 42,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 1000",
+      "status": "passed",
+      "duration": "10.9s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 66,
+      "column": 1,
+      "name": "响应返回前指导被另一窗口改动，不得保存或消耗新指导",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/story-direct-play.spec.ts",
+      "line": 48,
+      "column": 1,
+      "name": "长文无结构分析可运行，尾部资料随当前行动检索；原文不被上下文预算改写",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 71,
+      "column": 1,
+      "name": "可玩结果保存失败后复用，不再次付费；单次指导只在最终保存时消耗",
+      "status": "passed",
+      "duration": "2.8s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "HTTP200非JSON外层响应不能误报网络错误，显示响应阶段诊断",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 76,
+      "column": 1,
+      "name": "重生请求失败保留原分支和未来草稿，成功只替换末节点并可撤回",
+      "status": "passed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：认证，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.0s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 83,
+      "column": 1,
+      "name": "单次生成的模拟器变更只应用一次，事件状态不被无效正文提前推进",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 87,
+      "column": 72,
+      "name": "技术失败 network 不自动重试",
+      "status": "passed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：余额，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.0s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 87,
+      "column": 72,
+      "name": "技术失败 invalid 不自动重试",
+      "status": "passed",
+      "duration": "2.0s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：频率，失败不推进也不重试",
+      "status": "passed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 87,
+      "column": 72,
+      "name": "技术失败 truncated 不自动重试",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 87,
+      "column": 72,
+      "name": "技术失败 blocked 不自动重试",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：未知429不猜余额，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 91,
+      "column": 1,
+      "name": "完整合法响应即使结束标记length也不因风格偏差自动重试",
+      "status": "passed",
+      "duration": "1.9s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：未知403不猜安全拦截，失败不推进也不重试",
+      "status": "passed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 21,
+      "column": 42,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 5000",
+      "status": "failed",
+      "duration": "25.2s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 95,
+      "column": 1,
+      "name": "接近输入上限时保持预算，风格偏差不增加第二次请求",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/story-directives.spec.ts",
+      "line": 100,
+      "column": 1,
+      "name": "风格检查器异常不影响完整节点提交，也不产生第二次请求",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：服务端异常，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.3s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：网络无响应，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.5s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 5,
+      "column": 54,
+      "name": "openai-compatible 单次指导失败保留，成功才消耗，不重复请求",
+      "status": "passed",
+      "duration": "5.2s"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 327,
+      "column": 1,
+      "name": "v3 到 v4 增量迁移保留每张旧表，事务失败不留下半本世界书",
+      "status": "failed",
+      "duration": "1.0m"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 5,
+      "column": 54,
+      "name": "gemini 单次指导失败保留，成功才消耗，不重复请求",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：模型空文本，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.9s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 17,
+      "column": 1,
+      "name": "持续指导可编辑停用，篇幅设置保留指导，世界及普通聊天隔离",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 13,
+      "column": 39,
+      "name": "重新生成沿用已提交choice，排除旧正文/未来草稿，替换后可撤回且不串世界",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：输出截断，失败不推进也不重试",
+      "status": "passed",
+      "duration": "5.5s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 29,
+      "column": 1,
+      "name": "事务写入失败回滚单次消耗，指导保存不推进主线",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 13,
+      "column": 39,
+      "name": "重新生成沿用已提交custom，排除旧正文/未来草稿，替换后可撤回且不串世界",
+      "status": "passed",
+      "duration": "4.3s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：缺少一个选项，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 35,
+      "column": 1,
+      "name": "生成租约期间阻止编辑，强制变更使旧响应失效且不消耗新指导",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 24,
+      "column": 1,
+      "name": "首回合撤回安全拒绝；重生开场不包含旧正文；旧版行动引用可重生",
+      "status": "passed",
+      "duration": "3.4s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：正文JSON未闭合不能猜截断，失败不推进也不重试",
+      "status": "passed",
+      "duration": "5.1s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 28,
+      "column": 58,
+      "name": "重生http失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "duration": "6.0s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：安全拦截，失败不推进也不重试",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 28,
+      "column": 58,
+      "name": "重生network失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "duration": "4.8s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 43,
+      "column": 1,
+      "name": "390px 单一导航、长选项抽屉、指导编辑及键盘安全区域",
+      "status": "passed",
+      "duration": "11.4s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 25,
+      "column": 22,
+      "name": "完整生成链路分类：错误响应字段类型，失败不推进也不重试",
+      "status": "passed",
+      "duration": "5.2s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 57,
+      "column": 1,
+      "name": "指导编辑捕获旧版本，不静默覆盖其他窗口的新设置",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 33,
+      "column": 35,
+      "name": "全局API未配置时不发出请求、不修改世界或草稿",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 28,
+      "column": 58,
+      "name": "重生invalid失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "duration": "6.1s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 33,
+      "column": 35,
+      "name": "全局API无效时不发出请求、不修改世界或草稿",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 28,
+      "column": 58,
+      "name": "重生storage失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "duration": "5.9s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 62,
+      "column": 50,
+      "name": "指导设置 v7 ZIP overwrite 保留且恢复不触发模型",
+      "status": "passed",
+      "duration": "9.2s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 21,
+      "column": 42,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 10000",
+      "status": "failed",
+      "duration": "49.4s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 34,
+      "column": 1,
+      "name": "撤回失败事务回滚，过期界面不能再次撤回，ZIP保持有效路径",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 39,
+      "column": 54,
+      "name": "openai-compatible错误详情在第五步及刷新后可见，手动确认才重试，成功清除旧错误",
+      "status": "passed",
+      "duration": "7.8s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 39,
+      "column": 1,
+      "name": "多标签重生共用租约；撤回拒绝进行中任务，失效租约的迟到响应不能覆盖撤回",
+      "status": "passed",
+      "duration": "6.8s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 62,
+      "column": 50,
+      "name": "指导设置 v7 ZIP merge 保留且恢复不触发模型",
+      "status": "passed",
+      "duration": "9.3s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 33,
+      "column": 1,
+      "name": "历史窗口前方删除不跳动，新增回复版本不漏刷新；跨事务修改不能复用完整性证明",
+      "status": "passed",
+      "duration": "7.9s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 39,
+      "column": 54,
+      "name": "gemini错误详情在第五步及刷新后可见，手动确认才重试，成功清除旧错误",
+      "status": "passed",
+      "duration": "8.5s"
+    },
+    {
+      "file": "tests/story-guidance.spec.ts",
+      "line": 68,
+      "column": 1,
+      "name": "玩家自由行动与剧情指导同时传入：指令优先于模型默认偏好",
+      "status": "passed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 49,
+      "column": 1,
+      "name": "第五步API认证失败不显示原始服务错误/密钥，HTTP与固定服务代码可查看",
+      "status": "passed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 41,
+      "column": 1,
+      "name": "短聊天原生滚动后新增消息仍保留明确的引用阅读意图",
+      "status": "passed",
+      "duration": "5.2s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 6,
+      "column": 44,
+      "name": "1024聊天配置不限制开场/推进/重生：openai-compatible/default",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 53,
+      "column": 1,
+      "name": "Story只使用已选全局默认，不误用角色/会话绑定；切换后的开场使用完整新配置",
+      "status": "passed",
+      "duration": "4.7s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 6,
+      "column": 44,
+      "name": "1024聊天配置不限制开场/推进/重生：openai/default",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 47,
+      "column": 34,
+      "name": "最新卡片内12px左右操作、选中色保留、撤回刷新/重生失败与防双击 375",
+      "status": "passed",
+      "duration": "13.3s"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 52,
+      "column": 1,
+      "name": "引用阅读后延迟的原生滚动不能回收目标，真实滚动后恢复回收",
+      "status": "passed",
+      "duration": "6.4s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 6,
+      "column": 44,
+      "name": "1024聊天配置不限制开场/推进/重生：gemini/default",
+      "status": "passed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 60,
+      "column": 1,
+      "name": "超时明确记录且不推进、不自动重发，迟到响应不能保存",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 6,
+      "column": 62,
+      "name": "人称 first 按世界保存，开场及后续请求使用相同设置",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 71,
+      "column": 1,
+      "name": "Gemini畸形响应字段不误报网络，诊断仅包含安全标量",
+      "status": "passed",
+      "duration": "3.5s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 6,
+      "column": 44,
+      "name": "1024聊天配置不限制开场/推进/重生：openrouter/default",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 6,
+      "column": 62,
+      "name": "人称 second 按世界保存，开场及后续请求使用相同设置",
+      "status": "passed",
+      "duration": "4.0s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 6,
+      "column": 44,
+      "name": "1024聊天配置不限制开场/推进/重生：custom/openai-chat",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 77,
+      "column": 50,
+      "name": "安全诊断随ZIPoverwrite往返，旧会话兼容，拒绝额外敏感字段",
+      "status": "passed",
+      "duration": "5.6s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 6,
+      "column": 62,
+      "name": "人称 third 按世界保存，开场及后续请求使用相同设置",
+      "status": "passed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 6,
+      "column": 44,
+      "name": "1024聊天配置不限制开场/推进/重生：custom/gemini",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 47,
+      "column": 34,
+      "name": "最新卡片内12px左右操作、选中色保留、撤回刷新/重生失败与防双击 390",
+      "status": "passed",
+      "duration": "13.5s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "旧世界及旧草稿默认第二人称，非法字段拒绝，显式默认不增加定义版本",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-failure.spec.ts",
+      "line": 77,
+      "column": 50,
+      "name": "安全诊断随ZIPmerge往返，旧会话兼容，拒绝额外敏感字段",
+      "status": "passed",
+      "duration": "5.4s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 13,
+      "column": 301,
+      "name": "服务商明确输出上限，仅主动重试适配：openai-compatible",
+      "status": "passed",
+      "duration": "4.7s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "合理格式差异保留原文和四项明确标签，不凭顺序伪造选项",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 13,
+      "column": 301,
+      "name": "服务商明确输出上限，仅主动重试适配：openai",
+      "status": "passed",
+      "duration": "4.7s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 9,
+      "column": 1,
+      "name": "缺失、重复、标签冲突、多个JSON、坏转义及截断不修补或伪造",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 27,
+      "column": 1,
+      "name": "390px 第五步贴近底部、摘要独立滚动，小说排版与抽屉收起保留正文",
+      "status": "passed",
+      "duration": "8.0s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 14,
+      "column": 54,
+      "name": "实际 openai-compatible 响应块规范化及结构协议，不额外调用模型",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 13,
+      "column": 301,
+      "name": "服务商明确输出上限，仅主动重试适配：gemini",
+      "status": "passed",
+      "duration": "4.9s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 47,
+      "column": 34,
+      "name": "最新卡片内12px左右操作、选中色保留、撤回刷新/重生失败与防双击 430",
+      "status": "passed",
+      "duration": "14.6s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 14,
+      "column": 54,
+      "name": "实际 gemini 响应块规范化及结构协议，不额外调用模型",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 20,
+      "column": 1,
+      "name": "上下文窗口与输出上限不混淆；歧义数字不当成能力，只有失败响应才学习",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 44,
+      "column": 50,
+      "name": "人称及原正文 ZIP 往返 overwrite",
+      "status": "passed",
+      "duration": "10.8s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 56,
+      "column": 1,
+      "name": "长历史连续撤回仍可见首回合与选择，不丢更早路径",
+      "status": "passed",
+      "duration": "8.1s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 23,
+      "column": 54,
+      "name": "openai-compatible 格式失败诊断脱敏，旧剧情与行动保留，无自动重试",
+      "status": "passed",
+      "duration": "5.9s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 62,
+      "column": 43,
+      "name": "重生期间definition变化，迟到结果不覆盖现有剧情",
+      "status": "passed",
+      "duration": "3.4s"
+    },
+    {
+      "file": "tests/story-operations.spec.ts",
+      "line": 62,
+      "column": 43,
+      "name": "重生期间node变化，迟到结果不覆盖现有剧情",
+      "status": "passed",
+      "duration": "3.8s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 23,
+      "column": 54,
+      "name": "gemini 格式失败诊断脱敏，旧剧情与行动保留，无自动重试",
+      "status": "passed",
+      "duration": "6.7s"
+    },
+    {
+      "file": "tests/story-response.spec.ts",
+      "line": 40,
+      "column": 1,
+      "name": "simulator-only state protocol rejects malformed changes without changing normal story mode",
+      "status": "passed",
+      "duration": "2.9s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 6,
+      "column": 81,
+      "name": "本地恢复 newline 保留正文，只有一次付费请求",
+      "status": "passed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/story-reading-pov.spec.ts",
+      "line": 44,
+      "column": 50,
+      "name": "人称及原正文 ZIP 往返 merge",
+      "status": "passed",
+      "duration": "12.8s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 6,
+      "column": 81,
+      "name": "本地恢复 trailing 保留正文，只有一次付费请求",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 6,
+      "column": 1,
+      "name": "根初始化幂等、共享前缀、不可变编辑、切换恢复、轮数和上下文同一路径",
+      "status": "passed",
+      "duration": "4.1s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 6,
+      "column": 81,
+      "name": "本地恢复 labelled 保留正文，只有一次付费请求",
+      "status": "passed",
+      "duration": "2.5s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 23,
+      "column": 96,
+      "name": "完整游玩：txt 10段，1024配置，失败恢复及三轮推进 390",
+      "status": "passed",
+      "duration": "25.2s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 6,
+      "column": 81,
+      "name": "本地恢复 map 保留正文，只有一次付费请求",
+      "status": "passed",
+      "duration": "2.6s"
+    },
+    {
+      "file": "tests/story-writing-status.spec.ts",
+      "line": 4,
+      "column": 30,
+      "name": "390px 实际阅读卡片状态：等待不假报字数，成功只统计body",
+      "status": "passed",
+      "duration": "10.6s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 9,
+      "column": 1,
+      "name": "新回复追加、成功重新生成分支、失败无新分支，历史版本预览无写入",
+      "status": "passed",
+      "duration": "5.8s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 6,
+      "column": 81,
+      "name": "本地恢复 metadata 保留正文，只有一次付费请求",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 15,
+      "column": 1,
+      "name": "用户编辑、撤回、删除与新旧快照恢复均保留旧路径，旧快照不推断血缘",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 6,
+      "column": 81,
+      "name": "本地恢复 plain 保留正文，只有一次付费请求",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 16,
+      "column": 1,
+      "name": "作用域拒绝、清空 epoch 与旧时间线失效、删除好友保留、删除会话级联",
+      "status": "passed",
+      "duration": "3.4s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 19,
+      "column": 1,
+      "name": "不能安全恢复的结构不编造、重复请求或丢失玩家行动，主动重试只推进一次",
+      "status": "passed",
+      "duration": "4.6s"
+    },
+    {
+      "file": "tests/story-writing-status.spec.ts",
+      "line": 4,
+      "column": 30,
+      "name": "430px 实际阅读卡片状态：等待不假报字数，成功只统计body",
+      "status": "passed",
+      "duration": "11.4s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 29,
+      "column": 54,
+      "name": "完整JSON即使结束标记为length也不丢弃 openai-compatible",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 17,
+      "column": 1,
+      "name": "新v9备份包含完整分支与不可变节点，候选往返不写正式库",
+      "status": "passed",
+      "duration": "5.7s"
+    },
+    {
+      "file": "tests/story-writing-status.spec.ts",
+      "line": 32,
+      "column": 1,
+      "name": "真实SSE分块在body完整解析前不假报实时字数；取消不保存候选",
+      "status": "passed",
+      "duration": "5.2s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 29,
+      "column": 54,
+      "name": "完整JSON即使结束标记为length也不丢弃 gemini",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "旧v5/16表原始备份仍可校验和候选恢复，不伪造时间线",
+      "status": "passed",
+      "duration": "5.0s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 明确无效密钥覆盖403",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/wizard-document-safety.spec.ts",
+      "line": 5,
+      "column": 1,
+      "name": "原文知识元数据按活动分支更新，但不再强制审核台词知情范围或阻断正文",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 19,
+      "column": 1,
+      "name": "备份图校验拒绝断链、节点环、祖先环、跨作用域、篡改内容及不一致投影",
+      "status": "passed",
+      "duration": "4.0s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 明确权限代码覆盖401",
+      "status": "passed",
+      "duration": "3.9s"
+    },
+    {
+      "file": "tests/wizard-document-safety.spec.ts",
+      "line": 16,
+      "column": 1,
+      "name": "非法状态变更、只读字段、过期归档响应均不推进；未请求时不遗留租约",
+      "status": "passed",
+      "duration": "4.2s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 20,
+      "column": 1,
+      "name": "随机独立候选库验证真实v5到v10升级：原表逐条保留，仅新增空表",
+      "status": "passed",
+      "duration": "3.5s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 Gemini密钥原因",
+      "status": "passed",
+      "duration": "2.7s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 23,
+      "column": 96,
+      "name": "完整游玩：md 100段，1024配置，失败恢复及三轮推进 430",
+      "status": "passed",
+      "duration": "30.3s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 21,
+      "column": 1,
+      "name": "初始化失败事务回滚且可重试，无半成品节点或当前指针",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 Gemini错误代码优先于Token文案",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 22,
+      "column": 1,
+      "name": "分支事务失败保留投影、快照和不可变节点，不留下半个分叉",
+      "status": "passed",
+      "duration": "3.1s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 Gemini权限状态",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/wizard-document-safety.spec.ts",
+      "line": 22,
+      "column": 1,
+      "name": "快照规范摘要不依赖键顺序，篡改被拒绝；合并副本保持独立可游玩",
+      "status": "passed",
+      "duration": "9.7s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 23,
+      "column": 1,
+      "name": "父分支继续新未来不污染子分支；清空后迟到生成不能恢复旧节点",
+      "status": "passed",
+      "duration": "4.7s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 额度",
+      "status": "passed",
+      "duration": "3.5s"
+    },
+    {
+      "file": "tests/wizard-document-safety.spec.ts",
+      "line": 29,
+      "column": 1,
+      "name": "20回合事件仅执行一次，回溯前缀重放正确；玩家已知不随状态关闭而遗忘",
+      "status": "passed",
+      "duration": "3.0s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 频率",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/wizard-document-safety.spec.ts",
+      "line": 32,
+      "column": 1,
+      "name": "必要规则保持完整；背景按字节预算选完整引用，不裁原文且明确标注省略",
+      "status": "passed",
+      "duration": "3.7s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 26,
+      "column": 1,
+      "name": "多标签切换与活动请求串行，另一个标签的旧回复不能写入新分支",
+      "status": "passed",
+      "duration": "6.7s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 拦截",
+      "status": "passed",
+      "duration": "3.3s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 41,
+      "column": 3,
+      "name": "服务商错误证据分类 未知403不猜",
+      "status": "passed",
+      "duration": "2.2s"
+    },
+    {
+      "file": "tests/wizard-document-safety.spec.ts",
+      "line": 35,
+      "column": 1,
+      "name": "加密ZIP包含完整原文件和审核归档，错误密码不修改当前数据库",
+      "status": "passed",
+      "duration": "5.8s"
+    },
+    {
+      "file": "tests/timelines.spec.ts",
+      "line": 27,
+      "column": 1,
+      "name": "聊天页面订阅另一标签的时间线切换；过期界面身份不能发送到新分支",
+      "status": "passed",
+      "duration": "5.5s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 43,
+      "column": 59,
+      "name": "本地保存失败后same行动重试不串结果",
+      "status": "passed",
+      "duration": "3.2s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 43,
+      "column": 59,
+      "name": "本地保存失败后different行动重试不串结果",
+      "status": "passed",
+      "duration": "1.5s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 43,
+      "column": 59,
+      "name": "本地保存失败后changed-history行动重试不串结果",
+      "status": "passed",
+      "duration": "1.4s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 49,
+      "column": 1,
+      "name": "有效结构中的类型包装可本地恢复；非法状态不能执行或丢失原进度",
+      "status": "passed",
+      "duration": "1.6s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 23,
+      "column": 96,
+      "name": "完整游玩：docx 1000段，1024配置，失败恢复及三轮推进 390",
+      "status": "passed",
+      "duration": "26.6s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 51,
+      "column": 1,
+      "name": "回合冲突时迟到响应不覆盖分支；并发点击不重复请求",
+      "status": "passed",
+      "duration": "1.6s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 53,
+      "column": 1,
+      "name": "重叠的秘密参考不强制人工拆分，不阻断开场或正文",
+      "status": "passed",
+      "duration": "1.4s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 33,
+      "column": 1,
+      "name": "原文去重不裁自定义设定；独立输入预算不能触发字符前缀截断",
+      "status": "passed",
+      "duration": "3.6s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 57,
+      "column": 1,
+      "name": "迟到失败不能清除新租约的本地恢复副本；副本到期不跨回合复用",
+      "status": "passed",
+      "duration": "1.5s"
+    },
+    {
+      "file": "tests/story-turn-recovery.spec.ts",
+      "line": 59,
+      "column": 1,
+      "name": "诊断记录异常不能把已成功提交的回合误报成生成失败",
+      "status": "passed",
+      "duration": "1.9s"
+    },
+    {
+      "file": "tests/story-output-budget.spec.ts",
+      "line": 36,
+      "column": 1,
+      "name": "输出能力错误元数据可ZIP恢复，旧错误保持兼容且不迁移数据库",
+      "status": "passed",
+      "duration": "4.9s"
+    }
+  ],
+  "failures": [
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 18,
+      "column": 54,
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 openai-compatible",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"仅此作用域核心0\""
+      ],
+      "assertion": "> 31 |   expect(system).toContain('仅此作用域核心'+i);expect(system).toContain('上班安排：仅此作用域长期'+i);"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 18,
+      "column": 54,
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 gemini",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toBe(expected) // Object.is equality",
+        "Expected: \"我现在要去上班，不是去休息。\"",
+        "Received: \"</shortTermMemory>\""
+      ],
+      "assertion": "> 35 |   expect(provider==='gemini'?b.contents.at(-1).parts.at(-1).text:b.messages.at(-1).content).toBe('我现在要去上班，不是去休息。');"
+    },
+    {
+      "file": "tests/chat-context-regression.spec.ts",
+      "line": 43,
+      "column": 1,
+      "name": "确定性旧请求契约：基础提示/角色顺序不变；Story配置、节点及选项变化不影响World/Daily请求",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toEqual(expected) // deep equality"
+      ],
+      "assertion": "> 53 |  expect(r.after).toEqual(r.before);expect(r.before[0]).toEqual(["
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 21,
+      "column": 42,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 5000",
+      "category": "history-restoration-unresolved",
+      "evidence": [
+        "Error: expect(locator).toContainText(expected) failed",
+        "Expected substring: \"抬起头\"",
+        "Error: element(s) not found"
+      ],
+      "assertion": "> 28 |  operationTimes.editMs=Date.now()-op;op=Date.now();console.log('REFERENCE_STEP',count,'switch');await page.evaluate(async({id,before})=>{await(await import('/src/timelines.ts')).switchTimeline(id,before);},{id,before});await expect(page.locator('[data-message-id=\"m1\"]')).toContainText('抬起头');"
+    },
+    {
+      "file": "tests/chat-history-window.spec.ts",
+      "line": 21,
+      "column": 42,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 10000",
+      "category": "history-restoration-unresolved",
+      "evidence": [
+        "Error: expect(locator).toContainText(expected) failed",
+        "Expected substring: \"抬起头\"",
+        "Error: element(s) not found"
+      ],
+      "assertion": "> 28 |  operationTimes.editMs=Date.now()-op;op=Date.now();console.log('REFERENCE_STEP',count,'switch');await page.evaluate(async({id,before})=>{await(await import('/src/timelines.ts')).switchTimeline(id,before);},{id,before});await expect(page.locator('[data-message-id=\"m1\"]')).toContainText('抬起头');"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 84,
+      "column": 1,
+      "name": "Daily 恢复原有回复长度请求：无新增简洁指导，人设与用户长内容要求完整保留",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"保留我的个性\""
+      ],
+      "assertion": "> 88 |  for(const phrase of ['日常交流默认采用即时通讯','避免不必要的长篇动作','留出对方回应的空间','不替用户连续推进多个回合','不设固定字数'])expect(JSON.stringify(requests[0])).not.toContain(phrase);expect(requests[0].messages[0].content).toContain('保留我的个性');expect(requests[0].messages[0].content).toContain('完整人格');expect(requests[0].messages.at(-1).content).toBe('请详细解释并写长篇内容，不要省略。');expect(requests[1].m"
+    },
+    {
+      "file": "tests/daily-reply-integrity.spec.ts",
+      "line": 143,
+      "column": 1,
+      "name": "恢复原有篇幅行为仍保留预算安全：接近上限的人设与当前消息完整保留",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"完整人格；条件未发生不能触发条件台词。必要设定\""
+      ],
+      "assertion": "> 145 |  expect(result.context[0].content).toContain(result.persona);expect(result.context[0].content.length).toBeLessThanOrEqual(24000);expect(result.context[0].content).not.toContain('日常交流默认采用即时通讯');expect(result.context.at(-1)?.content).toBe('当前消息不能丢失');"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 4,
+      "column": 1,
+      "name": "即时不追溯旧句，旧条目保留历史/AI；窗口先截取再排除AI",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toMatchObject(expected)"
+      ],
+      "assertion": "> 14 |  expect(r).toMatchObject({newMode:\"instant\",oldMode:\"history\",instant:false,old:true,instantAI:false,oldAI:true,excludeAI:false,window:0});"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 18,
+      "column": 1,
+      "name": "常驻独立、禁用/概率/辅助条件/预算诊断及元数据保真",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toBe(expected) // Object.is equality",
+        "Expected: \"compatibility-paused\"",
+        "Received: \"injected\""
+      ],
+      "assertion": "> 26 |  for(const [k,reason] of Object.entries({book:\"book-disabled\",disabled:\"entry-disabled\",paused:\"compatibility-paused\",zero:\"probability\",hundred:\"injected\",secondary:\"secondary-miss\",notSecondary:\"injected\",globalBudget:\"context-budget\",bookBudget:\"context-budget\"})) expect((r as any)[k].reason).toBe(reason);"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 43,
+      "column": 1,
+      "name": "真实上下文、正则来源、停用及角色/世界隔离，历史记录不变",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"TEMP_RULE\""
+      ],
+      "assertion": "> 60 |  expect(r.systems[0]).not.toContain(\"TEMP_RULE\");expect(r.systems[1]).toContain(\"TEMP_RULE\");expect(r.systems[2]).toContain(\"ONLY_A\");expect(r.systems[2]).not.toContain(\"ONLY_B\");expect(r.systems[3]).toContain(\"ONLY_B\");expect(r.systems[3]).not.toContain(\"ONLY_A\");expect(r.systems[0]).not.toContain(\"ONLY_A\");"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 75,
+      "column": 1,
+      "name": "长篇常驻规则优先完整注入，空间不足省略并明确诊断而不中断聊天",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toBe(expected) // Object.is equality",
+        "Expected: \"always\"",
+        "Received: \"optional\""
+      ],
+      "assertion": "> 88 |  expect(result.first).toBe(\"always\");"
+    },
+    {
+      "file": "tests/lore-trigger.spec.ts",
+      "line": 94,
+      "column": 1,
+      "name": "长篇关键词条目按相关片段检索，不暴露检索过程",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toBeLessThan(expected)",
+        "Expected: < 1200",
+        "Received:   5027"
+      ],
+      "assertion": "> 106 |  expect(r.length).toBeLessThan(1200);"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 9,
+      "column": 1,
+      "name": "手机原生世界书与条目 CRUD、启停、关键词编辑、导出",
+      "category": "legacy-desktop-entry",
+      "evidence": [
+        "Error: locator.click: Test timeout of 60000ms exceeded."
+      ],
+      "assertion": "> 4 |   await page.getByRole(\"button\", { name: \"设置\", exact: true }).click();"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 87,
+      "column": 1,
+      "name": "常驻、命中、未命中、辅助逻辑、禁用、预算和世界隔离",
+      "category": "legacy-desktop-entry",
+      "evidence": [
+        "Error: locator.click: Test timeout of 60000ms exceeded."
+      ],
+      "assertion": "> 4 |   await page.getByRole(\"button\", { name: \"设置\", exact: true }).click();"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 210,
+      "column": 1,
+      "name": "ST 适配、未知字段、预览确认、失败保护与 Native 往返",
+      "category": "legacy-desktop-entry",
+      "evidence": [
+        "Error: locator.click: Test timeout of 60000ms exceeded."
+      ],
+      "assertion": "> 4 |   await page.getByRole(\"button\", { name: \"设置\", exact: true }).click();"
+    },
+    {
+      "file": "tests/lore.spec.ts",
+      "line": 327,
+      "column": 1,
+      "name": "v3 到 v4 增量迁移保留每张旧表，事务失败不留下半本世界书",
+      "category": "legacy-desktop-entry",
+      "evidence": [
+        "Error: locator.click: Test timeout of 60000ms exceeded."
+      ],
+      "assertion": "> 4 |   await page.getByRole(\"button\", { name: \"设置\", exact: true }).click();"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 4,
+      "column": 54,
+      "name": "实际模型请求作用域隔离、核心长期注入、短期不重复 openai-compatible",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"独立核心事实0\""
+      ],
+      "assertion": "> 4 | for(const provider of ['openai-compatible','gemini'])test('实际模型请求作用域隔离、核心长期注入、短期不重复 '+provider,async({page})=>{const ids=await seed(page);const requests:any[]=[];await page.route('https://memory-model.test/**',r=>{requests.push(r.request().postDataJSON());return r.fulfill({json:provider==='gemini'?{candidates:[{content:{parts:[{text:'模拟回复'}]}}]}:{choic"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 34,
+      "column": 54,
+      "name": "世界书、时间、引用、图片与记忆共存于实际请求 openai-compatible",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"固定人设不可改变\""
+      ],
+      "assertion": "> 34 | for(const provider of ['openai-compatible','gemini'])test('世界书、时间、引用、图片与记忆共存于实际请求 '+provider,async({page})=>{const ids=await seed(page);let body:any;await page.route('https://memory-compat.test/**',r=>{body=r.request().postDataJSON();return r.fulfill({json:provider==='gemini'?{candidates:[{content:{parts:[{text:'模拟多能力回复'}]}}]}:{choices:[{message:{cont"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 34,
+      "column": 54,
+      "name": "世界书、时间、引用、图片与记忆共存于实际请求 gemini",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toContain(expected) // indexOf",
+        "Expected substring: \"引用回复\""
+      ],
+      "assertion": "> 34 | for(const provider of ['openai-compatible','gemini'])test('世界书、时间、引用、图片与记忆共存于实际请求 '+provider,async({page})=>{const ids=await seed(page);let body:any;await page.route('https://memory-compat.test/**',r=>{body=r.request().postDataJSON();return r.fulfill({json:provider==='gemini'?{candidates:[{content:{parts:[{text:'模拟多能力回复'}]}}]}:{choices:[{message:{cont"
+    },
+    {
+      "file": "tests/memory-context.spec.ts",
+      "line": 35,
+      "column": 1,
+      "name": "实际上下文关键设定和当前输入优先，系统余量不足时不注入记忆",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toBeLessThanOrEqual(expected)"
+      ],
+      "assertion": "> 35 | test('实际上下文关键设定和当前输入优先，系统余量不足时不注入记忆',async({page})=>{const ids=await seed(page);const r=await page.evaluate(async id=>{const {db}=await import('/src/store.ts');const m=await import('/src/memoryStore.ts');const {buildContext,contextLimits}=await import('/src/chatContext.ts');const {lastMemoryContextTrace,memoryContextLimits,memoryTokenCost}=await impor"
+    },
+    {
+      "file": "tests/memory-integrity.spec.ts",
+      "line": 30,
+      "column": 1,
+      "name": "预算边界不截断单条 JSON 事实，数据库原始记忆与版本不变",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toBe(expected) // Object.is equality",
+        "Expected: \"今天去上班\"",
+        "Received: \"</shortTermMemory>\""
+      ],
+      "assertion": "> 39 |  expect(r.after).toEqual(r.before);expect(r.trace).toMatchObject({selected:0,truncated:0,skippedBudget:1,skippedIrrelevant:1});expect(r.context.at(-1)!.content).toBe('今天去上班');expect(JSON.stringify(r.context)).not.toContain('昨天可休息');"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 21,
+      "column": 1,
+      "name": "世界书触发、重复内容、插入角色/位置、跳过原因及预算可追踪，不自动去重或改写",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toHaveLength(expected)",
+        "Expected length: 4",
+        "Received length: 5"
+      ],
+      "assertion": "> 37 |  const trace=r.record!;expect(trace.sources.filter(s=>s.source==='lore')).toHaveLength(4);expect(trace.sources.some(s=>s.source==='lore'&&s.duplicateOf!==undefined)).toBe(true);expect(trace.sources.some(s=>s.source==='lore'&&s.position==='after-conversation'&&s.role==='assistant')).toBe(true);expect(trace.sources.some(s=>s.position==='at-depth'&&s.dep"
+    },
+    {
+      "file": "tests/request-diagnostics.spec.ts",
+      "line": 41,
+      "column": 1,
+      "name": "最终Provider角色变换及一次旧式role降级可观察；无额外重试、Key/URL/模型/错误正文不进入日志",
+      "category": "legacy-prompt-contract",
+      "evidence": [
+        "Error: expect(received).toMatchObject(expected)"
+      ],
+      "assertion": "> 49 |  expect(r.calls).toBe(2);expect(r.record!.attempts).toHaveLength(2);expect(r.record!.attempts[0].fallback).toBe(false);expect(r.record!.attempts[1]).toMatchObject({fallback:true,roles:['user','user']});expect(r.output).toContain('[凭据已隐藏]');for(const privateText of ['PRIVATE','sk-sensitive','private-endpoint','private-error','private-model','私人问题','响应不"
+    }
+  ]
+}
