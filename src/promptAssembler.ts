@@ -326,10 +326,9 @@ function getMarkerContent(
     switch (identifier) {
         case "charDescription": {
             const base = `You are ${character.name}.\n${character.persona}`;
-            // 人格漂移覆盖层：反思产生的性格变化跟随人设走，不依赖预设是否放了专用宏。
+            // Read existing world data without rewriting the character card.
             const scoped=world?`\n世界：${world.name}\n简介：${world.description}\n规则：${world.rules||''}\n背景：${world.background||''}\n本世界角色设定：${profile?.setting||''}`:'';
-            const drift = scoped;
-            return drift ? `${base}\n${drift}` : base;
+            return scoped ? `${base}\n${scoped}` : base;
         }
         case "charPersonality":
             return character.speakingStyle?.trim() || null;

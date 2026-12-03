@@ -51,7 +51,7 @@ export function registerRequestDiagnostics(mode:RequestMode,messages:ContextMess
   associations.set(messages,record.sequence);records=[...records.slice(-19),record];for(const f of listeners)f();
  }catch{/* No diagnostics failure may prevent a request. */}
 }
-const reasons=new Set(['injected','book-disabled','entry-disabled','compatibility-paused','no-user-message','regex-error','primary-miss','secondary-miss','probability','context-budget','book-budget']);
+const reasons=new Set(['prompt-disabled','injected','book-disabled','entry-disabled','compatibility-paused','no-user-message','regex-error','primary-miss','secondary-miss','probability','context-budget','book-budget']);
 export function linkRequestDiagnostics(from:ContextMessage[],to:ContextMessage[]){if(requestDebugEnabled()){const id=associations.get(from);if(id!==undefined)associations.set(to,id);}}
 export function recordRequestAttempt(messages:ContextMessage[],protocol:'gemini'|'openai',roles:Role[]){
  update(messages,r=>({...r,status:'request',attempts:[...r.attempts.slice(-1),{protocol,fallback:r.attempts.length>0,roles:[...roles],characters:messages.reduce((n,m)=>n+m.content.length,0),signals:formatSignals(messages.map(m=>m.content).join('\n'))}]}));

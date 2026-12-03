@@ -4,7 +4,7 @@ import type {PresetConfig,Prompt} from './promptTypes';
 export const BUILTIN_PRESET_ID='builtin_default_v1';
 export const BUILTIN_PRESET_VERSION=264;
 export function createBuiltinPreset():PresetConfig{
- const markers=['personaDescription','charDescription','charPersonality','calendarSchedule','memoryCore','memoryLongTerm','worldInfoBefore','worldInfoAfter','shortTermMemory'];
+ const markers=['personaDescription','worldInfoBefore','charDescription','charPersonality','worldInfoAfter','calendarSchedule','memoryCore','memoryLongTerm','shortTermMemory'];
  const names:Record<string,string>={personaDescription:'玩家资料',charDescription:'角色设定与世界资料',charPersonality:'说话方式',calendarSchedule:'真实时间',memoryCore:'核心记忆',memoryLongTerm:'相关历史记忆',worldInfoBefore:'前置世界书',worldInfoAfter:'后置世界书',shortTermMemory:'聊天历史'};
  const prompts:Prompt[]=[
  {identifier:'claudia_sticker_catalog',name:'可选表情包目录',role:'system',content:'{{customStickers}}',enabled:true,injection_depth:0},

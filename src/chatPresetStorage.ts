@@ -1,5 +1,5 @@
 import type { PresetConfig, Prompt, PromptOrderEntry } from "./promptTypes";
-import { createBuiltinPreset, BUILTIN_PRESET_VERSION } from "./builtinChatPreset";
+import { createBuiltinPreset } from "./builtinChatPreset";
 import { normalizePromptScopeTags } from "./promptTags";
 import { readPresetsCache, writePresetsCache, writePresetsCacheAsync } from "./chatPresetPersistence";
 
@@ -108,18 +108,11 @@ export function loadPresets(persist = true): PresetConfig[] {
         const presets: PresetConfig[] = cachedPresets.map(stripDeprecatedPresetFields);
         let shouldPersistCleanup = JSON.stringify(cachedPresets) !== JSON.stringify(presets);
 
-        // Ensure built-in preset exists and is up-to-date
+        // Add defaults only when absent. A version bump never authorizes overwriting user Marker choices.
         const existingBuiltin = presets.find(p => p.builtIn);
         if (!existingBuiltin) {
             const builtin = createBuiltinPreset();
             presets.unshift(builtin);
-            if(persist)savePresets(presets);
-            shouldPersistCleanup = false;
-        } else if ((existingBuiltin.builtInVersion ?? 0) < BUILTIN_PRESET_VERSION) {
-            const fresh = preserveCustomAppPresetPrompts(createBuiltinPreset(), existingBuiltin);
-            fresh.id = existingBuiltin.id;
-            const idx = presets.indexOf(existingBuiltin);
-            presets[idx] = fresh;
             if(persist)savePresets(presets);
             shouldPersistCleanup = false;
         } else if (shouldPersistCleanup) {

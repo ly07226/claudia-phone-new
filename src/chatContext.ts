@@ -29,7 +29,7 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
  const path=await activeMessages(conversation.id,beforeMessageId,true);
  let last=-1;for(let i=path.length-1;i>=0;i--)if(path[i].role==='assistant'){last=i;break;}
  const pending=conversation.chatSettings?.continuousSend?path.length-last-1:0;
- const history=path.slice(-Math.max(contextLimits.historyMessages,pending)).map(visibleMessage).map(m=>m.role==='assistant'?{...m,content:stripLeakedTimeMarkers(m.content)}:m);
+ const history=path.slice(-Math.max(contextLimits.historyMessages,pending)).filter(m=>m.role==='user'||m.role==='assistant').map(visibleMessage).map(m=>m.role==='assistant'?{...m,content:stripLeakedTimeMarkers(m.content)}:m);
  if(options.continuation)history.push(visibleMessage(options.continuation));
  const imagesByMessage=new Map<string,ContextImage[]>(),validQuotes=new Set<string>();let imageChars=0;
  const index=new Map(path.map(m=>[m.id,m]));
