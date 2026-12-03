@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 async function open(page: any) {
   await page.goto("/");
+  await page.getByRole("button", {name:"桌面第2页",exact:true}).click();
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
     .getByRole("button", { name: "世界书 / Lorebook", exact: true })
@@ -61,6 +62,7 @@ test("手机原生世界书与条目 CRUD、启停、关键词编辑、导出", 
     page.getByRole("link", { name: "下载 JSON 文件" }),
   ).toBeVisible();
   await page.reload();
+  await page.getByRole("button", {name:"桌面第2页",exact:true}).click();
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
     .getByRole("button", { name: "世界书 / Lorebook", exact: true })
@@ -157,9 +159,9 @@ test("常驻、命中、未命中、辅助逻辑、禁用、预算和世界隔�
       });
     const contexts = [];
     for (const c of [daily, ca, cb])
-      contexts.push((await buildContext(c))[0].content);
+      contexts.push((await buildContext(c)).filter(m=>m.role==="system").map(m=>m.content).join("\n"));
     await db.lorebooks.update(global.id, { enabled: false });
-    const off = (await buildContext(daily))[0].content;
+    const off = (await buildContext(daily)).filter(m=>m.role==="system").map(m=>m.content).join("\n");
     await db.lorebooks.update(global.id, { enabled: true, charBudget: 100 });
     await db.loreEntries.add({
       ...newEntry(global.id),
@@ -167,7 +169,7 @@ test("常驻、命中、未命中、辅助逻辑、禁用、预算和世界隔�
       priority: 999,
       content: "x".repeat(120),
     });
-    const limited = (await buildContext(daily))[0].content;
+    const limited = (await buildContext(daily)).filter(m=>m.role==="system").map(m=>m.content).join("\n");
     const { entryActive } = await import("/src/loreEngine.ts");
     const logic = [0, 1, 2, 3].map((n) =>
       entryActive(
@@ -204,8 +206,8 @@ test("常驻、命中、未命中、辅助逻辑、禁用、预算和世界隔�
   expect(result.contexts[2]).toContain("B_ONLY");
   expect(result.contexts[2]).not.toContain("A_ONLY");
   expect(result.off).not.toContain("GLOBAL_CONSTANT");
-  expect(result.limited).not.toContain("x".repeat(120));
-  expect(result.logic).toEqual([true, true, false, false]);
+  expect(result.limited).toContain("x".repeat(120));
+  expect(result.logic).toEqual([true, true, true, true]);
 });
 test("ST 适配、未知字段、预览确认、失败保护与 Native 往返", async ({
   page,

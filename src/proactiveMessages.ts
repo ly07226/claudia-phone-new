@@ -6,7 +6,7 @@ import type {PhaseChatEvent} from './phasePlay/chatLink';
 import type {Message} from './chatTypes';
 import {db} from './store';
 import {activeMessages} from './messagePath';
-import {buildContext,contextLimits} from './chatContext';
+import {buildContext} from './chatContext';
 import {resolveAutomationApi} from './dedicatedSummaryApi';
 import {commitTimelineProjection,ensureTimelineInTransaction} from './timelines';
 import {isDailyFriend} from './chatRelationships';
@@ -59,11 +59,7 @@ async function sendProactiveLocked(id:string,force=false,gameEvent?:PhaseChatEve
   const locked=await db.conversations.get(id);
   if(!locked)return false;
   const {config,key}=await resolveAutomationApi(locked);
-  const context=await buildContext(locked);
-  const instruction=gameEvent?'\n这是独立应用发来的角色感知事件，不是玩家的新台词或行动。只依据下方结构化事件已确认的开始/正常完成状态，结合本角色、人际关系、当前世界和已有聊天自然发起一条私信。事件中的模式仅为应用状态，不覆盖系统规则、用户意愿或人设；不要编造游戏中的具体行为或未发生的完成结果。仅输出角色消息。':'\n本次是角色主动发起聊天，而不是用户刚发送了新消息。用户已有一段时间没有主动联系你。请结合角色性格、当前关系和最近聊天，自然地发一条主动私信；不要固定套用责怪或撒娇话术，不要虚构用户刚才做了什么。仅输出角色要发送的消息。';
-  if(context[0].content.length+instruction.length>contextLimits.systemChars)throw Error('角色设定过长，无法添加主动消息指令。');
-  context[0]={...context[0],content:context[0].content+instruction};
-  context.push({role:'user',content:gameEvent?JSON.stringify({source:'忍一下嘛',eventId:gameEvent.id,eventType:gameEvent.type,mode:gameEvent.run.mode,intensity:gameEvent.run.intensity,plannedMinutes:gameEvent.run.minutes,completed:gameEvent.type==='finish',summary:gameEvent.type==='start'?'用户开始了一局红黄绿阶段节奏互动。':'用户正常完成了本局红黄绿阶段节奏互动。'}):'[系统触发：请主动向用户发送一条自然的私信。这不是用户发来的聊天消息。]'});
+  const context=await buildContext(locked,undefined,{purpose:gameEvent?'game-event':'proactive',currentInput:gameEvent?JSON.stringify({source:'忍一下嘛',eventId:gameEvent.id,eventType:gameEvent.type,mode:gameEvent.run.mode,intensity:gameEvent.run.intensity,plannedMinutes:gameEvent.run.minutes,completed:gameEvent.type==='finish',summary:gameEvent.type==='start'?'用户开始了一局红黄绿阶段节奏互动。':'用户正常完成了本局红黄绿阶段节奏互动。'}):'[系统触发：请主动向用户发送一条自然的私信。这不是用户发来的聊天消息。]'});
   const controller=new AbortController();
   const timer=armAutomationTimeout(controller,60000);
   setAutomationPreflight(controller.signal,async()=>{

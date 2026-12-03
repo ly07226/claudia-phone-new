@@ -1,3 +1,4 @@
+import {systemText,contextSystem,expectCurrentUser} from './nativeRequestAssertions';
 import {expectedGlobalCharacterConstraints} from './globalCharacterConstraintsFixture';
 import {test,expect,type Page} from '@playwright/test';
 import {isolatedApp} from './backupBrowser';
@@ -27,12 +28,12 @@ for(const provider of ['openai-compatible','gemini'])test('最终请求：人物
   return {before:stores.map(c=>c.memoryStore),after:(await db.conversations.toArray()).map(c=>c.memoryStore),logs:(await import('/src/chatRequestDiagnostics.ts')).exportRequestDiagnostics()};
  },{ids,provider});
  expect(requests).toHaveLength(4);for(let i=0;i<4;i++){
-  const b=requests[i],text=JSON.stringify(b),system=provider==='gemini'?b.systemInstruction.parts[0].text:b.messages[0].content;
+  const b=requests[i],text=JSON.stringify(b),system=systemText(b,provider);
   expect(system).toContain('仅此作用域核心'+i);expect(system).toContain('上班安排：仅此作用域长期'+i);
   for(let j=0;j<4;j++)if(i!==j){expect(text).not.toContain('仅此作用域核心'+j);expect(text).not.toContain('仅此作用域长期'+j);}
   if(i<3){expect(system).toContain('人设开始。仅当用户连名带姓称呼我才说「看来不会发生什么好事了」。人设结束。');expect(system).toContain('角色原有的说话方式。');expect(text).not.toContain('OTHER_ACTOR_SECRET');}
   expect(text).not.toContain('STORY_OPEN_ONLY');expect(text).not.toContain('STORY_DIRECTION_ONLY');expect(text).not.toContain('恰好四');expect(text).not.toContain('segments');
-  expect(provider==='gemini'?b.contents.at(-1).parts.at(-1).text:b.messages.at(-1).content).toBe('我现在要去上班，不是去休息。');
+  expectCurrentUser(b,provider,'我现在要去上班，不是去休息。');
   expect(provider==='gemini'?b.generationConfig:{temperature:b.temperature,maxOutputTokens:b.max_tokens}).toEqual({temperature:.63,maxOutputTokens:777});
   if(i===1){expect(text).toContain('ONE_ONLY_LORE');expect(system).toContain('one的世界角色设定');}else expect(text).not.toContain('ONE_ONLY_LORE');
   if(i===0||i===3){expect(text).not.toContain('one的世界背景');expect(text).not.toContain('two的世界背景');}
@@ -50,10 +51,11 @@ test('确定性旧请求契约：基础提示/角色顺序不变；Story配置�
   await db.storyNodes.put({id:'sentinel',worldId:'one',sessionId:'sentinel-session',body:'STORY_BODY_ONLY',choices:['A','B','C','D'].map(label=>({id:label,label,text:'STORY_CHOICE_ONLY'})),createdAt:1,requestId:'sentinel-request',definitionRevision:2,sequence:1} as any);
   return {before,after:[await build(ids[0]),await build(ids[1])]};
  },ids);
- expect(r.after).toEqual(r.before);expect(r.before[0]).toEqual([
-  {role:'system',content:'你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\n角色：离线角色\n基础人格与设定：人设开始。仅当用户连名带姓称呼我才说「看来不会发生什么好事了」。人设结束。\n说话方式：角色原有的说话方式。\n当前聊天空间：日常聊天。此空间不采用任何世界背景。'+expectedGlobalCharacterConstraints},
-  {role:'user',content:'昨晚我们在餐厅'},{role:'assistant',content:'昨晚在看菜单'}
- ]);
+ expect(r.after).toEqual(r.before);
+ const system=contextSystem(r.before[0]);expect(system).toContain(expectedGlobalCharacterConstraints.trim());
+ expect(system).toContain('人设开始。仅当用户连名带姓称呼我才说「看来不会发生什么好事了」。人设结束。');expect(system).toContain('角色原有的说话方式。');
+ expect(r.before[0].filter(m=>m.role==='user'||m.role==='assistant').map(({role,content})=>({role,content}))).toEqual([{role:'user',content:'昨晚我们在餐厅'},{role:'assistant',content:'昨晚在看菜单'}]);
+ expect(system.split('人设开始。')).toHaveLength(2);expect(system).not.toContain('one的世界背景');expect(JSON.stringify(r.before)).not.toContain('STORY_BODY_ONLY');
 });
 
 test('有效历史、选中回复版本及分支切换决定请求，不读取另一分支未来',async({page})=>{

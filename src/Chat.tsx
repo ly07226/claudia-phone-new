@@ -905,7 +905,6 @@ export function Chat({ worldId }: { worldId?: string }) {
                 aria-label="聊天消息"
                 placeholder="说点什么…"
                 enterKeyHint={conversation.chatSettings?.continuousSend ? "send" : undefined}
-                maxLength={8000}
                 disabled={busy && !savingMessage}
                 onFocus={()=>setBottomPanel("none")}
                 onDraft={next=>{if(!busy && imageDraft.ids.length>0)imageDraft.caption(next);}}

@@ -1,9 +1,10 @@
-import { db } from "./store";
-import { loreLimits, normalizeEntry, type Lorebook, type LoreEntry } from "./loreTypes";
-import { evaluateRegex, type RegexHits } from "./loreRegex";
-import type { Conversation, Message, ContextMessage } from "./chatTypes";
+import {db} from './store';
+import {normalizeEntry,type Lorebook,type LoreEntry} from './loreTypes';
+import type {Conversation,Message,ContextMessage} from './chatTypes';
+import type {RegexHits} from './loreRegex';
+import {isWorldBookEntryActivated,inspectWorldBookEntry} from './promptAssembler';
 export interface LoreMessageRef { id: string; role: "user" | "assistant" }
-export type LoreSkipReason = "injected" | "book-disabled" | "entry-disabled" | "compatibility-paused" | "no-user-message" | "regex-error" | "primary-miss" | "secondary-miss" | "probability" | "context-budget" | "book-budget";
+export type LoreSkipReason = "injected" | "book-disabled" | "entry-disabled" | "compatibility-paused" | "no-user-message" | "regex-error" | "primary-miss" | "secondary-miss" | "probability" | "context-budget" | "book-budget" | "prompt-disabled";
 export interface LoreDiagnostic {
   entryId: string;
   lorebookId: string;
@@ -17,144 +18,22 @@ export interface LoreDiagnostic {
   completeness: "full" | "partial" | "omitted";
   reason: LoreSkipReason;
 }
-const ref = (m: Message): LoreMessageRef => ({id:m.id,role:m.role as LoreMessageRef["role"]});
-export function loreScanMessages(raw: LoreEntry, book: Lorebook, history: Message[]) {
-  const e = normalizeEntry(raw);
-  if (e.constant) return [];
-  if (e.triggerMode === "instant") {
-    const latest = [...history].reverse().find(m=>m.role === "user");
-    return latest ? [latest] : [];
-  }
-  // Window first, then role filtering: scanDepth remains a message count, not user-turn count.
-  return history.slice(-(e.scanDepth ?? book.scanDepth)).filter(m=>m.role === "user" || (e.scanAssistant && m.role === "assistant"));
-}
-function scanBuffer(messages: Message[], foldCase = false) {
-  let text = "";
-  const spans = messages.map((m, index) => {
-    if (index) text += "\n";
-    const start = text.length;
-    text += foldCase ? m.content.toLowerCase() : m.content;
-    return {...ref(m),start,end:text.length};
-  });
-  return {text,spans};
-}
-function assess(raw: LoreEntry, b: Lorebook, h: Message[], random: () => number, regex?: RegexHits) {
-  const e = normalizeEntry(raw);
-  const d: LoreDiagnostic = {entryId:e.id,lorebookId:b.id,triggerMode:e.constant?"constant":e.triggerMode!,scanAssistant:e.constant || e.triggerMode === "instant" ? null : e.scanAssistant!,scannedMessageCount:0,matchedMessages:[],crossMessageMatch:false,attribution:"first-match-per-key",outcome:"skipped",completeness:"omitted",reason:"primary-miss"};
-  const fail = (reason:LoreSkipReason) => ({eligible:false,diagnostic:{...d,reason}});
-  if (!b.enabled) return fail("book-disabled");
-  if (!e.enabled) return fail("entry-disabled");
-  if (e.compatibilityIssues.length) return fail("compatibility-paused");
-  if (!e.constant) {
-    const messages = loreScanMessages(e,b,h);
-    d.scannedMessageCount = messages.length;
-    if(e.triggerMode === "instant" && !messages.length) return fail("no-user-message");
-    let primary:boolean[], secondary:boolean[];
-    if(e.regex) {
-      if(!regex || regex.error) return fail("regex-error");
-      primary=regex.primary;secondary=regex.secondary;
-      d.matchedMessages=(regex.matches || []).map(({id,role})=>({id,role}));
-      d.crossMessageMatch=regex.crossMessageMatch || false;
-      if(!regex.matches) d.attribution="unavailable";
-    } else {
-      const buffer=scanBuffer(messages,!e.caseSensitive);
-      const matches=new Map<string,LoreMessageRef>();
-      const hit=(key:string)=>{
-        if(!key) return false;
-        const needle=e.caseSensitive?key:key.toLowerCase();
-        // Match within a single message only. Joining messages with newlines
-        // could fabricate a trigger across two unrelated turns.
-        let found=false;
-        for(const span of buffer.spans){
-          if(buffer.text.slice(span.start,span.end).includes(needle)){
-            matches.set(span.id,{id:span.id,role:span.role});
-            found=true;
-          }
-        }
-        return found;
-      };
-      primary=e.primaryKeys.map(hit);secondary=e.secondaryKeys.map(hit);
-      d.matchedMessages=[...matches.values()];
-    }
-    if(!primary.some(Boolean)) return fail("primary-miss");
-    if(e.selective && e.secondaryKeys.length) {
-      const passes = [()=>secondary.some(Boolean),()=>!secondary.every(Boolean),()=>!secondary.some(Boolean),()=>secondary.every(Boolean)][e.selectiveLogic]?.() || false;
-      if(!passes) return fail("secondary-miss");
-    }
-  }
-  if(!e.constant && e.useProbability && !(e.probability!>=100 || (e.probability!>0 && random()<e.probability!/100))) return fail("probability");
-  return {eligible:true,diagnostic:d};
-}
-export function entryActive(raw:LoreEntry,b:Lorebook,h:Message[],random:()=>number=Math.random,regex?:RegexHits) {
-  return assess(raw,b,h,random,regex).eligible;
-}
-/** Local, deterministic passage retrieval. No API calls or additional credentials. */
-export function retrieveLorePassages(content:string,history:Message[],budget:number):string {
-  if(content.length<=budget)return content;
-  if(budget<=0)return "";
-  const query=history.filter(m=>m.role==="user").slice(-3).map(m=>m.content).join(" ").toLowerCase();
-  const terms=[...new Set((query.match(/[\p{Script=Han}]{2,4}|[a-z0-9]{3,}/gu)||[]))].slice(0,80);
-  // Preserve explicit qualifications with the preceding rule. A sentence like
-  // "但是不能替用户决定" must never be selected without its governing rule.
-  const chunks:string[]=[];
-  for(const paragraph of content.split(/\n{2,}/)){
-    // A fitting paragraph is an atomic unit: preserve implicit qualifications,
-    // negations and character voice that keyword heuristics cannot recognize.
-    if(paragraph.trim().length<=budget){chunks.push(paragraph.trim());continue;}
-    const sentences=(paragraph.match(/[^。！？!?；;\n]+[。！？!?；;]?/g)||[paragraph]).map(x=>x.trim()).filter(Boolean);
-    const paragraphStart=chunks.length;
-    for(const sentence of sentences){
-      const dependent=/^(?:但(?:是)?|不过|然而|否则|除非|只有|仅当|前提是|与此同时|同时|另外|并且|而且|因此|所以|即使|哪怕|不得|不能|禁止|切勿|例外|注意[：:]?)/u.test(sentence);
-      if(dependent&&chunks.length>paragraphStart){chunks[chunks.length-1]+=sentence;}
-      else chunks.push(sentence);
-    }
-  }
-  const ranked=chunks.map((text,index)=>({text,index,score:terms.reduce((n,t)=>n+(text.toLowerCase().includes(t)?1:0),0)}))
-    .sort((a,b)=>b.score-a.score||a.index-b.index);
-  const chosen:{text:string;index:number}[]=[];let used=0;
-  for(const item of ranked){
-    const separator=chosen.length?2:0;
-    const room=budget-used-separator;
-    if(room<=0)break;
-    if(item.text.length>room)continue;
-    chosen.push(item);used+=item.text.length+separator;
-  }
-  // A single long unsplittable sentence should not prevent every other entry
-  // from being considered. Skip this entry if no complete passage fits.
-  return chosen.sort((a,b)=>a.index-b.index).map(x=>x.text).join("\n\n");
-}
+
+/** Compatibility API for non-chat consumers. Activation is owned by the native preset runtime. */
+export function loreScanMessages(_e:LoreEntry,_b:Lorebook,h:Message[]){return h.slice(-10);}
+export function entryActive(e:LoreEntry,b:Lorebook,h:Message[],random:()=>number=Math.random,_regex?:RegexHits){return b.enabled&&isWorldBookEntryActivated(e,h.slice(-10).map(m=>m.content).join('\n'),random);}
+/** Kept for existing callers; complete activated source is never ranked or cropped. */
+export function retrieveLorePassages(content:string,_history:Message[],_budget:number){return content;}
 export interface LoreCandidate {entry:LoreEntry;book:Lorebook}
-/** Metadata only. Entry content, keys and chat text are never part of diagnostics. */
-export function planLore(candidates:LoreCandidate[],history:Message[],remainingBudget=loreLimits.promptChars,random:()=>number=Math.random,regex:Record<string,RegexHits>={}) {
-  // Always-on instructions must be considered before optional keyword lore.
-  // They are not constrained by the ordinary 4k-per-book / 8k-total lore budgets.
-  const sorted=candidates.map(c=>({...c,entry:normalizeEntry(c.entry)})).sort((a,b)=>Number(b.entry.constant)-Number(a.entry.constant) || b.entry.priority-a.entry.priority || a.entry.createdAt-b.entry.createdAt || (a.entry.id<b.entry.id?-1:a.entry.id>b.entry.id?1:0));
-  const selected:LoreEntry[]=[],diagnostics:LoreDiagnostic[]=[];
-  const used=new Map<string,number>();let total=0,optionalTotal=0;
-  for(const {entry,book} of sorted) {
-    const result=assess(entry,book,history,random,regex[entry.id]);
-    const d=result.diagnostic;diagnostics.push(d);
-    if(!result.eligible) continue;
-    // Keep chat responsive: never fail a request solely because optional lore
-    // exceeds its configured budget. Preserve whole entries when possible.
-    const available=Math.min(remainingBudget-total,entry.constant?remainingBudget-total:Math.min(loreLimits.promptChars-optionalTotal,book.charBudget-(used.get(book.id)||0)));
-    const effective={...entry,content:retrieveLorePassages(entry.content,history,Math.max(0,available-2))};
-    const cost=effective.content.length+2,bookUsed=used.get(book.id)||0;
-    if(!effective.content.trim()){d.reason="context-budget";continue;}
-    if(entry.constant && total+cost>remainingBudget) {
-      // A constant entry receives first claim on the shared context budget.
-      // If no complete passage fits, keep the request responsive and record
-      // the omission instead of silently pretending it was injected.
-      d.reason="context-budget";
-      continue;
-    }
-    if(!entry.constant && (total+cost>remainingBudget || optionalTotal+cost>loreLimits.promptChars)){d.reason="context-budget";continue;}
-    if(!entry.constant && bookUsed+cost>book.charBudget){d.reason="book-budget";continue;}
-    if(!entry.constant){used.set(book.id,bookUsed+cost);optionalTotal+=cost;}
-    total+=cost;selected.push(effective);
-    d.outcome="injected";d.completeness=effective.content===entry.content?"full":"partial";d.reason="injected";
-  }
-  return {entries:selected,activated:selected.map(e=>e.id),diagnostics,regexErrors:Object.fromEntries(Object.entries(regex).filter(([,r])=>r.error).map(([id,r])=>[id,r.error]))};
+export function planLore(candidates:LoreCandidate[],history:Message[],_remainingBudget?:number,random:()=>number=Math.random,_regex:Record<string,RegexHits>={}){
+ const entries:LoreEntry[]=[],diagnostics:LoreDiagnostic[]=[];
+ for(const {entry,book} of [...candidates].sort((a,b)=>b.entry.priority-a.entry.priority)){
+  const reason=book.enabled?inspectWorldBookEntry(entry,history.slice(-10).map(m=>m.content).join('\n'),random):'book-disabled';
+  const active=reason==='injected';
+  if(active)entries.push(entry);
+  diagnostics.push({entryId:entry.id,lorebookId:book.id,triggerMode:entry.constant?'constant':'history',scanAssistant:entry.constant?null:true,scannedMessageCount:entry.constant?0:Math.min(10,history.length),matchedMessages:[],crossMessageMatch:false,attribution:'unavailable',outcome:active?'injected':'skipped',completeness:active?'full':'omitted',reason});
+ }
+ return {entries,activated:entries.map(e=>e.id),diagnostics,regexErrors:{} as Record<string,string>};
 }
 export function injectLore(
   system: string,
@@ -222,48 +101,12 @@ export function injectLore(
     ),
   ];
 }
-export async function loreForConversation(
-  c: Conversation,
-  history: Message[],
-  remainingBudget = loreLimits.promptChars,
-  random: () => number = Math.random,
-) {
-  const skippedBooks: {lorebookId:string;reason:"book-disabled"|"out-of-scope"}[] = [];
-  const books = await db.lorebooks.filter(b => {
-    const inScope = b.global || (c.mode === "world" && !!c.worldId && b.worldIds.includes(c.worldId));
-    if(!inScope || !b.enabled) {skippedBooks.push({lorebookId:b.id,reason:!inScope?"out-of-scope":"book-disabled"});return false;}
-    return true;
-  }).toArray();
-  const candidates: LoreCandidate[] = [];
-  for (const book of books) {
-    const entries = await db.loreEntries
-      .where("lorebookId")
-      .equals(book.id)
-      .toArray();
-    for (const raw of entries)
-      candidates.push({ entry: normalizeEntry(raw), book });
-  }
-  const jobs = candidates
-    .filter(
-      ({ entry: e, book: b }) =>
-        b.enabled &&
-        e.enabled &&
-        !e.compatibilityIssues.length &&
-        e.regex &&
-        !e.constant,
-    )
-    .map(({ entry: e, book: b }) => ({
-      id: e.id,
-      ...scanBuffer(loreScanMessages(e, b, history)),
-      primary: e.primaryKeys,
-      secondary: e.secondaryKeys,
-      caseSensitive: e.caseSensitive,
-    }));
-  return {...planLore(
-    candidates,
-    history,
-    remainingBudget,
-    random,
-    await evaluateRegex(jobs),
-  ), skippedBooks, entryScopes:Object.fromEntries(candidates.map(({entry,book})=>[entry.id,book.global?'global' as const:'world' as const]))};
+
+export async function loreForConversation(c:Conversation,history:Message[],remainingBudget?:number,random:()=>number=Math.random){
+ const all=await db.lorebooks.toArray();
+ const inScope=(b:Lorebook)=>b.global||(c.mode==='world'&&!!c.worldId&&b.worldIds.includes(c.worldId));
+ const books=all.filter(inScope);
+ const rows=books.length?await db.loreEntries.where('lorebookId').anyOf(books.map(b=>b.id)).toArray():[];
+ const candidates=rows.map(entry=>({entry,book:books.find(b=>b.id===entry.lorebookId)!}));
+ return {...planLore(candidates,history,remainingBudget,random),skippedBooks:all.filter(b=>!inScope(b)||!b.enabled).map(b=>({lorebookId:b.id,reason:!inScope(b)?'out-of-scope' as const:'book-disabled' as const})),entryScopes:Object.fromEntries(candidates.map(({entry,book})=>[entry.id,book.global?'global' as const:'world' as const]))};
 }

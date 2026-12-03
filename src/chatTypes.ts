@@ -3,6 +3,7 @@ import type {MemoryStore} from './memoryTypes';
 import type {BubblePart,BubbleDeletion} from './messageBubbles';
 export type ChatBackground = { kind: "color"; color: string } | { kind: "image"; assetId: string };
 export interface ChatSettings {
+  promptPresetId?: string;
   continuousSend?: boolean;
   keyboardAutoReply?: boolean;
   followRealTime?: boolean;

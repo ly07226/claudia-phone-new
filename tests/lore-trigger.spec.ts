@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 async function ready(page:any){await page.goto("/");await expect(page.locator(".desktop")).toBeVisible();}
 
-test("即时不追溯旧句，旧条目保留历史/AI；窗口先截取再排除AI",async({page})=>{
+test("统一原版最近10条扫描；旧触发与AI开关仅保留元数据",async({page})=>{
  await ready(page);
  const r=await page.evaluate(async()=>{
   const {newBook,newEntry,normalizeEntry}=await import("/src/loreTypes.ts");const {entryActive,planLore,loreScanMessages}=await import("/src/loreEngine.ts");
@@ -11,8 +11,8 @@ test("即时不追溯旧句，旧条目保留历史/AI；窗口先截取再排�
   const ai:any=[{id:"u1",role:"user",content:"你好"},{id:"ai-key",role:"assistant",content:"今天的暗号是什么"},{id:"u2",role:"user",content:"下午安排"}];
   return {newMode:e.triggerMode,oldMode:normalizeEntry(old).triggerMode,instant:entryActive(e,b,h),old:entryActive(old,b,h),instantAI:entryActive(e,b,ai),oldAI:entryActive(old,b,ai),excludeAI:entryActive({...old,scanAssistant:false},b,ai),window:loreScanMessages({...old,scanAssistant:false,scanDepth:1},b,h.slice(0,2)).length,hit:planLore([{entry:old,book:b}],ai).diagnostics[0],none:planLore([{entry:e,book:b}],[]).diagnostics[0]};
  });
- expect(r).toMatchObject({newMode:"instant",oldMode:"history",instant:false,old:true,instantAI:false,oldAI:true,excludeAI:false,window:0});
- expect(r.hit).toMatchObject({triggerMode:"history",reason:"injected",matchedMessages:[{id:"ai-key",role:"assistant"}]});expect(r.none.reason).toBe("no-user-message");
+ expect(r).toMatchObject({newMode:"instant",oldMode:"history",instant:true,old:true,instantAI:true,oldAI:true,excludeAI:true,window:2});
+ expect(r.hit).toMatchObject({triggerMode:"history",reason:"injected",scannedMessageCount:3,matchedMessages:[],attribution:"unavailable"});expect(r.none.reason).toBe("primary-miss");
 });
 
 test("常驻独立、禁用/概率/辅助条件/预算诊断及元数据保真",async({page})=>{
@@ -23,8 +23,8 @@ test("常驻独立、禁用/概率/辅助条件/预算诊断及元数据保真",
   return {constant:planLore([{book:b,entry:{...base,constant:true,triggerMode:"instant",scanAssistant:false}}],[]).diagnostics[0],book:go({}, {...b,enabled:false}),disabled:go({enabled:false}),paused:go({compatibilityIssues:["unknown"]}),zero:go({useProbability:true,probability:0}),hundred:go({useProbability:true,probability:100},b,8000,()=>0.999),secondary:go({selective:true,secondaryKeys:["missing"]}),notSecondary:go({selective:true,selectiveLogic:2,secondaryKeys:["missing"]}),globalBudget:go({},b,1),bookBudget:go({}, {...b,charBudget:1}),bookBudgetEntries:planLore([{book:{...b,charBudget:1},entry:base}],h,8000).entries,serialized:JSON.stringify(go({}))};
  });
  expect(r.constant).toMatchObject({triggerMode:"constant",reason:"injected",scannedMessageCount:0});
- for(const [k,reason] of Object.entries({book:"book-disabled",disabled:"entry-disabled",paused:"compatibility-paused",zero:"probability",hundred:"injected",secondary:"secondary-miss",notSecondary:"injected",globalBudget:"context-budget",bookBudget:"context-budget"})) expect((r as any)[k].reason).toBe(reason);
- expect(r.bookBudgetEntries).toEqual([]);expect(r.bookBudget.completeness).toBe("omitted");
+ for(const [k,reason] of Object.entries({book:"book-disabled",disabled:"entry-disabled",paused:"injected",zero:"probability",hundred:"injected",secondary:"injected",notSecondary:"injected",globalBudget:"injected",bookBudget:"injected"})) expect((r as any)[k].reason).toBe(reason);
+ expect(r.bookBudgetEntries).toHaveLength(1);expect(r.bookBudgetEntries[0].content).toBe("PRIVATE_RULE");expect(r.bookBudget.completeness).toBe("full");
  expect(r.serialized).not.toContain("PRIVATE_CHAT");expect(r.serialized).not.toContain("PRIVATE_RULE");expect(r.serialized).not.toContain('"content"');
 });
 
@@ -55,10 +55,10 @@ test("真实上下文、正则来源、停用及角色/世界隔离，历史记�
   await db.loreEntries.update("e",{triggerMode:"history",scanAssistant:true});await buildContext(cs[0]);const aiTrace=lastLoreTrace(cs[0].id)!;const regen=await buildContext(cs[0],"ai-0");
   await db.loreEntries.update("e",{scanAssistant:false});const filtered=await buildContext(cs[0]);
   await db.lorebooks.update(global.id,{enabled:false});await buildContext(cs[0]);const off=lastLoreTrace(cs[0].id)!;
-  return {systems:contexts.map(c=>c[0].content),regen:regen[0].content,initial,role2,aiTrace,filtered:filtered[0].content,off,unchanged:JSON.stringify(before)===JSON.stringify(await db.messages.toArray()),version:db.verno,traceText:JSON.stringify([initial,role2,aiTrace,off])};
+  return {systems:contexts.map(c=>c.filter(m=>m.role==="system").map(m=>m.content).join("\n")),regen:regen.map(m=>m.content).join("\n"),initial,role2,aiTrace,filtered:filtered.map(m=>m.content).join("\n"),off,unchanged:JSON.stringify(before)===JSON.stringify(await db.messages.toArray()),version:db.verno,traceText:JSON.stringify([initial,role2,aiTrace,off])};
  });
- expect(r.systems[0]).not.toContain("TEMP_RULE");expect(r.systems[1]).toContain("TEMP_RULE");expect(r.systems[2]).toContain("ONLY_A");expect(r.systems[2]).not.toContain("ONLY_B");expect(r.systems[3]).toContain("ONLY_B");expect(r.systems[3]).not.toContain("ONLY_A");expect(r.systems[0]).not.toContain("ONLY_A");
- expect(r.initial.diagnostics[0].reason).toBe("primary-miss");expect(r.role2.diagnostics[0].matchedMessages).toEqual([{id:"last-1",role:"user"}]);expect(r.aiTrace.diagnostics[0].matchedMessages).toEqual([{id:"ai-0",role:"assistant"}]);expect(r.regen).not.toContain("TEMP_RULE");expect(r.filtered).not.toContain("TEMP_RULE");expect(r.off.skippedBooks).toContainEqual({lorebookId:"global",reason:"book-disabled"});expect(r.unchanged).toBe(true);expect(r.version).toBe(10);expect(r.traceText).not.toMatch(/PRIVATE_|TEMP_RULE|旧的暗号|ONLY_A|ONLY_B/);
+ expect(r.systems[0]).toContain("TEMP_RULE");expect(r.systems[1]).toContain("TEMP_RULE");expect(r.systems[2]).toContain("ONLY_A");expect(r.systems[2]).not.toContain("ONLY_B");expect(r.systems[3]).toContain("ONLY_B");expect(r.systems[3]).not.toContain("ONLY_A");expect(r.systems[0]).not.toContain("ONLY_A");
+ expect(r.initial.diagnostics[0].reason).toBe("injected");for(const trace of [r.role2,r.aiTrace])expect(trace.diagnostics[0]).toMatchObject({reason:"injected",attribution:"unavailable",matchedMessages:[],scannedMessageCount:3});expect(r.regen).not.toContain("TEMP_RULE");expect(r.filtered).toContain("TEMP_RULE");expect(r.off.skippedBooks).toContainEqual({lorebookId:"global",reason:"book-disabled"});expect(r.unchanged).toBe(true);expect(r.version).toBe(10);expect(r.traceText).not.toMatch(/PRIVATE_|TEMP_RULE|旧的暗号|ONLY_A|ONLY_B/);
 });
 
 test("手机编辑器默认即时、旧条目历史可排除AI，诊断可读且不持久化",async({page})=>{
@@ -72,7 +72,7 @@ test("手机编辑器默认即时、旧条目历史可排除AI，诊断可读且
 });
 
 
-test("长篇常驻规则优先完整注入，空间不足省略并明确诊断而不中断聊天",async({page})=>{
+test("常驻与关键词按优先级排序；旧字符预算不能裁剪正文",async({page})=>{
  await ready(page);
  const result=await page.evaluate(async()=>{
   const {newBook,newEntry}=await import("/src/loreTypes.ts");
@@ -85,13 +85,13 @@ test("长篇常驻规则优先完整注入，空间不足省略并明确诊断�
   const overflow=planLore([{book,entry:constant}],history,1000);
   return {first:planned.entries[0]?.id,contains:planned.entries.some(e=>e.id==="always"),optional:planned.entries.some(e=>e.id==="optional"),overflow};
  });
- expect(result.first).toBe("always");
+ expect(result.first).toBe("optional");
  expect(result.contains).toBe(true);
  expect(result.optional).toBe(true);
- expect(result.overflow.entries).toEqual([]);expect(result.overflow.diagnostics).toContainEqual(expect.objectContaining({entryId:"always",reason:"context-budget",completeness:"omitted"}));
+ expect(result.overflow.entries).toHaveLength(1);expect(result.overflow.entries[0].content).toBe("常驻规则".repeat(1100));expect(result.overflow.diagnostics).toContainEqual(expect.objectContaining({entryId:"always",reason:"injected",completeness:"full"}));
 });
 
-test("长篇关键词条目按相关片段检索，不暴露检索过程",async({page})=>{
+test("长篇关键词命中后正文完整保留，不按相关片段裁剪",async({page})=>{
  await ready(page);
  const r=await page.evaluate(async()=>{
   const {newBook,newEntry}=await import("/src/loreTypes.ts");
@@ -100,10 +100,10 @@ test("长篇关键词条目按相关片段检索，不暴露检索过程",async(
   const e={...newEntry(b.id),primaryKeys:["灯塔"],content:"普通背景。".repeat(500)+"\\n\\n"+"灯塔的守夜人名叫阿岚，必须记住这件事。"+"\\n\\n"+"无关档案。".repeat(500)};
   const h:any=[{id:"u",role:"user",content:"灯塔的守夜人是谁？"}];
   const result=planLore([{book:b,entry:e}],h,4000);
-  return {length:result.entries[0]?.content.length,content:result.entries[0]?.content,reason:result.diagnostics[0].reason};
+  return {original:e.content,length:result.entries[0]?.content.length,content:result.entries[0]?.content,reason:result.diagnostics[0].reason};
  });
  expect(r.reason).toBe("injected");
- expect(r.length).toBeLessThan(1200);
+ expect(r.length).toBe(r.original.length);expect(r.content).toBe(r.original);
  expect(r.content).toContain("阿岚");
  expect(r.content).not.toContain("检索中");
 });
