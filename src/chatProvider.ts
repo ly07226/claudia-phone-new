@@ -74,19 +74,19 @@ async function requestReplyTransport(
   const url = gemini
     ? `${base}/models/${encodeURIComponent(c.model.replace(/^models\//, ""))}:generateContent`
     : `${base}/chat/completions`;
-  // Gemini supports exactly one systemInstruction. Preserve all system-role
-  // lore as actual system instruction rather than downgrading it to user text.
-  const geminiSystem=messages.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");
-  const geminiContext=gemini
-    ? [messages[0],...messages.slice(1).filter(m=>m.role!=="system")]
-    : messages;
+  // Only the leading system prefix can occupy Gemini's systemInstruction.
+  // Depth-inserted system blocks stay at their original conversational slot.
+  let prefix=0;while(prefix<messages.length&&messages[prefix].role==='system')prefix++;
+  const geminiSystem=messages.slice(0,prefix).map(m=>m.content).join('\n\n');
+  const geminiContext=[{role:'system' as const,content:geminiSystem},...messages.slice(prefix)];
+  const outputTokens=c.modelOutputTokens?Math.min(c.maxTokens,c.modelOutputTokens):c.maxTokens;
   const body = gemini
     ? {
         systemInstruction: { parts: [{ text: geminiSystem }] },
         contents: geminiMessages(geminiContext),
         generationConfig: {
           temperature: c.temperature,
-          maxOutputTokens: c.maxTokens,
+          maxOutputTokens: outputTokens,
         },
       }
     : {
@@ -94,8 +94,8 @@ async function requestReplyTransport(
         messages:openaiMessages(messages),
         temperature: c.temperature,
         ...(c.provider === "openai"
-          ? { max_completion_tokens: c.maxTokens }
-          : { max_tokens: c.maxTokens }),
+          ? { max_completion_tokens: outputTokens }
+          : { max_tokens: outputTokens }),
         stream: false,
       };
   let response: Response;

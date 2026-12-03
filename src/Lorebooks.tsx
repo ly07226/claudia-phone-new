@@ -618,8 +618,8 @@ export function Lorebooks() {
             </select>
           </label>
           {!entryForm.constant && <>
-            <label>关键词触发模式<select aria-label="关键词触发模式" value={entryForm.triggerMode ?? "history"} onChange={e=>setEntryForm({...entryForm,triggerMode:e.target.value as "instant"|"history"})}>
-              <option value="instant">即时触发（仅本轮最新用户消息）</option>
+            <p className="hint">本轮激活统一扫描最近10条消息，使用关键词或正则及概率；旧版扫描、次级条件和字符预算仅保留配置，不裁剪已命中正文。</p><label>关键词触发模式<select aria-label="关键词触发模式" value={entryForm.triggerMode ?? "history"} onChange={e=>setEntryForm({...entryForm,triggerMode:e.target.value as "instant"|"history"})}>
+              <option value="instant">旧版即时配置（保留数据）</option>
               <option value="history">历史触发（最近消息窗口）</option>
             </select></label>
             {(entryForm.triggerMode ?? "history") === "history" && <label className="lore-check"><input type="checkbox" aria-label="历史触发扫描AI消息" checked={entryForm.scanAssistant ?? true} onChange={e=>setEntryForm({...entryForm,scanAssistant:e.target.checked})}/>历史扫描包含 AI 消息</label>}
@@ -889,7 +889,7 @@ export function Lorebooks() {
           <FoldHeader
             name={e.title || "未命名条目"}
             description={e.primaryKeys.slice(0, 3).join("、") || "无关键词"}
-            meta={`${e.enabled ? "已启用" : "已停用"} · ${e.constant ? "Constant / 常驻" : (e.triggerMode ?? "history") === "instant" ? "关键词触发 · 即时" : "关键词触发 · 历史"}${e.compatibilityIssues.length ? " · 兼容性暂停" : ""}`}
+            meta={`${e.enabled ? "已启用" : "已停用"} · ${e.constant ? "Constant / 常驻" : (e.triggerMode ?? "history") === "instant" ? "关键词触发 · 即时" : "关键词触发 · 历史"}${e.compatibilityIssues.length ? " · 含旧兼容性提示（不自动停用）" : ""}`}
             expanded={entryOpen.has(e.id)}
             id={`entry-${e.id}`}
             kind="条目"

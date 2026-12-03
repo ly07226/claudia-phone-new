@@ -230,7 +230,7 @@ export function CharacterManager({
             基础人设
             <textarea
               aria-label="角色人设"
-              maxLength={16000}
+
               value={form.persona}
               onChange={(e) => setForm({ ...form, persona: e.target.value })}
             />
@@ -239,7 +239,7 @@ export function CharacterManager({
             基础说话方式
             <textarea
               aria-label="说话方式"
-              maxLength={2000}
+
               value={form.speakingStyle || ""}
               onChange={(e) =>
                 setForm({ ...form, speakingStyle: e.target.value })

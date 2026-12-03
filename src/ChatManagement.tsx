@@ -1,3 +1,4 @@
+import {ChatPresetEditor} from './ChatPresetEditor';
 import { useSpaces } from "./spaces";
 import { useEffect, useRef, useState } from "react";
 import { MessageAvatar } from "./MessageUI";
@@ -99,12 +100,12 @@ export function ChatManagement({
               : "只读取当前世界设定及本会话的有效消息，不读取日常或其他世界历史。"}
           </p>
           <p className="hint">
-            记录仅保存在当前浏览器。每次发送最近最多 30 条 / 24000
-            字符有效历史；API 调用可能计费。
+            记录仅保存在当前浏览器。每次发送最近约 30 条完整
+            历史原文；API 调用可能计费。
           </p>
         </div>
       ) : section === "api" ? (
-        <div className="conversation-api">
+        <div className="conversation-api"><ChatPresetEditor selected={conversation.chatSettings?.promptPresetId} onSelect={async id=>{await onPreferences({promptPresetId:id});}}/>
           <label className="world-select">
             本会话 API
             <select
