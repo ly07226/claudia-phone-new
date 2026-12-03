@@ -1,3 +1,4 @@
+import {expectContextUser} from './nativeRequestAssertions';
 import {test,expect} from '@playwright/test';
 import {isolatedApp} from './backupBrowser';
 
@@ -36,5 +37,5 @@ test('预算边界不截断单条 JSON 事实，数据库原始记忆与版本�
   const before=(await db.conversations.get(c.id))!.memoryStore;const context=await buildContext((await db.conversations.get(c.id))!);const after=(await db.conversations.get(c.id))!.memoryStore;
   return {before,after,context,trace:lastMemoryContextTrace(c.id)};
  });
- expect(r.after).toEqual(r.before);expect(r.trace).toMatchObject({selected:0,truncated:0,skippedBudget:1,skippedIrrelevant:1});expect(r.context.at(-1)!.content).toBe('今天去上班');expect(JSON.stringify(r.context)).not.toContain('昨天可休息');
+ expect(r.after).toEqual(r.before);expect(r.trace).toMatchObject({selected:0,truncated:0,skippedBudget:1,skippedIrrelevant:1});expectContextUser(r.context,'今天去上班');expect(JSON.stringify(r.context)).not.toContain('昨天可休息');
 });

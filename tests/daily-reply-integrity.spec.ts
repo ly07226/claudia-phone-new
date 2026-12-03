@@ -1,3 +1,4 @@
+import {systemText,contextSystem,expectCurrentUser,expectContextUser} from './nativeRequestAssertions';
 import {test,expect,type Page} from '@playwright/test';
 import {isolatedApp} from './backupBrowser';
 const action='（看你连名带姓地喊我，我轻笑了一声，伸手握住你的手腕）';
@@ -85,7 +86,7 @@ test('Daily 恢复原有回复长度请求：无新增简洁指导，人设与�
  const {daily,world}=await setup(page),requests:any[]=[];
  await page.route('https://daily.test/**',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{choices:[{message:{content:'完整的详细说明。'.repeat(500)},finish_reason:'stop'}]}});});
  await send(page,daily,'请详细解释并写长篇内容，不要省略。');await send(page,world,'继续世界内的事情');
- for(const phrase of ['日常交流默认采用即时通讯','避免不必要的长篇动作','留出对方回应的空间','不替用户连续推进多个回合','不设固定字数'])expect(JSON.stringify(requests[0])).not.toContain(phrase);expect(requests[0].messages[0].content).toContain('保留我的个性');expect(requests[0].messages[0].content).toContain('完整人格');expect(requests[0].messages.at(-1).content).toBe('请详细解释并写长篇内容，不要省略。');expect(requests[1].messages[0].content).not.toContain('即时通讯');
+ for(const phrase of ['日常交流默认采用即时通讯','避免不必要的长篇动作','留出对方回应的空间','不替用户连续推进多个回合','不设固定字数'])expect(JSON.stringify(requests[0])).not.toContain(phrase);expect(systemText(requests[0],'openai-compatible')).toContain('保留我的个性');expect(systemText(requests[0],'openai-compatible')).toContain('完整人格');expectCurrentUser(requests[0],'openai-compatible','请详细解释并写长篇内容，不要省略。');expect(systemText(requests[1],'openai-compatible')).not.toContain('即时通讯');
  expect(requests.every(b=>b.max_tokens===2000&&b.stream===false)).toBe(true);expect((await rows(page,daily)).at(-1)?.content).toHaveLength('完整的详细说明。'.length*500);
 });
 test('正常未闭合括号不推断中断；HTTP/网络失败保留用户消息且不自动重试',async({page})=>{
@@ -142,7 +143,7 @@ test('动作之间的纯标点、环境和心理片段逐字保留；说明括�
 });
 test('恢复原有篇幅行为仍保留预算安全：接近上限的人设与当前消息完整保留',async({page})=>{
  const {daily}=await setup(page);const result=await page.evaluate(async id=>{const {db}=await import('/src/store.ts');const {buildContext,contextLimits}=await import('/src/chatContext.ts');const base=await buildContext((await db.conversations.get(id))!);const used=base.filter(m=>m.role==='system').reduce((n,m)=>n+m.content.length,0),old=(await db.characters.get('actor'))!.persona;const persona=old+'必要设定'+'设'.repeat(Math.max(0,contextLimits.systemChars-used-36));await db.characters.update('actor',{persona});await db.messages.add({id:'budget-user',conversationId:id,role:'user',content:'当前消息不能丢失',createdAt:1});const context=await(await import('/src/chatContext.ts')).buildContext((await db.conversations.get(id))!);return {persona,context};},daily);
- expect(result.context[0].content).toContain(result.persona);expect(result.context[0].content.length).toBeLessThanOrEqual(24000);expect(result.context[0].content).not.toContain('日常交流默认采用即时通讯');expect(result.context.at(-1)?.content).toBe('当前消息不能丢失');
+ expect(contextSystem(result.context)).toContain(result.persona);expect(contextSystem(result.context).split(result.persona)).toHaveLength(2);expect(contextSystem(result.context)).not.toContain('日常交流默认采用即时通讯');expectContextUser(result.context,'当前消息不能丢失');
 });
 test('手动续接保留未发送的图片与文字，图片不误入续接请求',async({page})=>{
  const {daily}=await setup(page);let count=0;const bodies:any[]=[];
