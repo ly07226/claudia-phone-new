@@ -91,15 +91,21 @@ export async function eachBackupRow(
       last === undefined
         ? d.table(table).orderBy(":id")
         : d.table(table).where(":id").above(last);
-    const rows = await collection.limit(1).toArray();
+    // Keep large binary/snapshot payloads at one row; batch small metadata rows
+    // to avoid one IndexedDB round-trip per record during backup validation.
+    const batchSize = table === "assets" || table === "conversationSnapshots" || table === "pathNodes" ? 1 : 32;
+    const rows = await collection.limit(batchSize).toArray();
     if (!rows.length) return;
-    const key = rows[0][table === "apiCredentials" ? "configId" : "id"];
-    ensure(
-      typeof key === "string" && key.length > 0 && key.length < 4096,
-      `表 ${table} 存在不支持的主键；没有省略记录。`,
-    );
-    await fn(rows[0]);
-    last = key;
+    for (const row of rows) {
+      checkAbort(signal);
+      const key = row[table === "apiCredentials" ? "configId" : "id"];
+      ensure(
+        typeof key === "string" && key.length > 0 && key.length < 4096,
+        `表 ${table} 存在不支持的主键；没有省略记录。`,
+      );
+      await fn(row);
+      last = key;
+    }
   }
 }
 export function sanitizeConfig(row: any, redactions: BackupManifest["redactions"]) {
