@@ -47,9 +47,8 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
   if(images.length)imagesByMessage.set(m.id,images);
  }
  const allBooks=options.externalLore?[]:await db.lorebooks.toArray();
- const inScope=(b:typeof allBooks[number])=>b.global||conversation.mode==='world'&&!!conversation.worldId&&b.worldIds.includes(conversation.worldId);
- const worldBooks=allBooks.filter(inScope);
- const skippedBooks=allBooks.filter(b=>!inScope(b)||!b.enabled).map(b=>({lorebookId:b.id,reason:!inScope(b)?'out-of-scope' as const:'book-disabled' as const}));
+ const worldBooks=allBooks;
+ const skippedBooks=allBooks.filter(b=>!b.enabled).map(b=>({lorebookId:b.id,reason:'book-disabled' as const}));
  const loreEntries=worldBooks.length?await db.loreEntries.where('lorebookId').anyOf(worldBooks.map(b=>b.id)).toArray():[];
  const theme=await db.themes.get('global');
  const identity=theme?.userIdentities?.[conversation.mode==='world'?`world:${conversation.worldId}`:'daily'];
