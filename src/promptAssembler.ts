@@ -372,6 +372,10 @@ function getMarkerContent(
 function resolveBeforeHistoryDepth(historyLength:number, chronologicalItemLength?:number){return Math.max(996,historyLength+2,(chronologicalItemLength??0)+2);}
 function formatStateValuesForPrompt(values:StateValue[]|null|undefined){return values?.length?values.map(v=>`[${v.name}:${v.value}]`).join(''):'无（首次对话）';}
 function formatChatTimestamp(at:number,options?:PromptTimestampOptions){return formatPromptTimestamp(at,options);}
+function worldBookInsertionOrder(entry:WorldBookEntry):number {
+    const value=entry.rawMetadata?.insertion_order;
+    return typeof value==='number'&&Number.isFinite(value)?value:50;
+}
 function isWBBeforePosition(entry:WorldBookEntry){return entry.insertionPosition==='before-profile';}
 function isWBAtDepthPosition(entry:WorldBookEntry){return ['at-depth','before-conversation','after-conversation'].includes(entry.insertionPosition);}
 
@@ -686,7 +690,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 text: content,
                 role: entry.role??"system",
                 depth: entry.insertionPosition==='before-conversation'?history.length:entry.insertionPosition==='after-conversation'?0:(entry.insertionDepth??4),
-                order: -(entry.priority ?? 0),
+                order: worldBookInsertionOrder(entry),
                 marker: `WB: ${entry.primaryKeys.join(",")}`,
             });
         });
@@ -707,7 +711,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 depth:entry.insertionPosition==='after-conversation'?0
                     :entry.insertionPosition==='before-conversation'?history.length
                     :atDepth?(entry.insertionDepth??4):resolveBeforeHistoryDepth(history.length),
-                order:-(entry.priority??0),
+                order:atDepth?worldBookInsertionOrder(entry):-(entry.priority??0),
                 marker:`WB: ${entry.primaryKeys.join(',')}`,
             });
         }
