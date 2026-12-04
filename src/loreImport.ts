@@ -33,8 +33,6 @@ export function validateLore(book: Lorebook, entries: LoreEntry[]) {
     book.description.length > 10000
   )
     throw Error("世界书名称必填且不超过 120 字符；描述最多 10000 字符。");
-  if (!integer(book.scanDepth, 1, 30) || !integer(book.charBudget, 100, 8000))
-    throw Error("扫描深度为 1–30，字符预算为 100–8000。");
   if (entries.length > loreLimits.entries)
     throw Error("单本世界书最多 3000 条。");
   let total = 0;
