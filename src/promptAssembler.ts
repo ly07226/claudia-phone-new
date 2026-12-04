@@ -668,7 +668,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
             if (activeMarker) continue;
             const content = [...entries].sort((a,b)=>(b.priority??0)-(a.priority??0))
                 .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
-                .filter(Boolean).join('\\n\\n');
+                .filter(Boolean).join('\n\n');
             if (content) blocks.push({text:content,role:'system',depth:beforeHistoryDepth,order:orderIdx++,marker:`WB fallback: ${identifier}`});
         }
 
