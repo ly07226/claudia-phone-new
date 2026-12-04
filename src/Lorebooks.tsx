@@ -2,7 +2,7 @@ import { LoreDiagnostics } from "./LoreTriggerDiagnostics";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import { evaluateRegex, regexError } from "./loreRegex";
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
-import { db, usePhone } from "./store";
+import { db } from "./store";
 import {
   normalizeEntry,
   newBook,
