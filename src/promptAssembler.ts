@@ -677,7 +677,16 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
             const content = [...entries].sort((a,b)=>(b.priority??0)-(a.priority??0))
                 .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
                 .filter(Boolean).join('\n\n');
-            if (content) blocks.push({text:content,role:'system',depth:beforeHistoryDepth,order:orderIdx++,marker:`WB fallback: ${identifier}`});
+            if (content) {
+                // Place fallback on the correct side of the actual character description,
+                // rather than appending both world-info categories at the end of the prefix.
+                const charBlock = blocks.find(block => block.marker === 'charDescription');
+                const charDepth = charBlock?.depth ?? beforeHistoryDepth;
+                const charOrder = charBlock?.order ?? 0;
+                const before = identifier === 'worldInfoBefore';
+                blocks.push({text:content,role:'system',depth:charDepth,
+                    order:charOrder + (before ? -0.5 : 0.5),marker:`WB fallback: ${identifier}`});
+            }
         }
 
         // World book at-depth entries (position=4) — injected at specific chat depth
