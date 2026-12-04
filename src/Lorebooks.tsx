@@ -117,7 +117,6 @@ export function Lorebooks() {
   const secondaryInput = useRef<HTMLTextAreaElement>(null);
   const [regexSample, setRegexSample] = useState("");
   const [regexTest, setRegexTest] = useState("");
-  const worlds = usePhone((s) => s.worlds);
   const [books, setBooks] = useState<Lorebook[]>([]);
   const selectedId = useRef<string | null>(null);
   const [entryOpen, setEntryOpen] = useState<Set<string>>(new Set());
