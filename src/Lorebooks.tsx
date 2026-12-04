@@ -307,24 +307,7 @@ export function Lorebooks() {
     <>
       <div className="lore-book-management">
         <p>{selected.description}</p>
-        <p className="hint">
-          绑定世界：
-          {selected.worldIds.length
-            ? selected.worldIds
-                .map(
-                  (id) =>
-                    worlds.find((w) => w.id === id)?.name || "已删除的世界",
-                )
-                .join("、")
-            : "未绑定"}
-          {selected.global ? "（全局可用，包含日常）" : ""}
-        </p>
-        <p>
-          {selected.global
-            ? "全局可用"
-            : `已绑定 ${selected.worldIds.length} 个世界；不进入日常聊天`}{" "}
-          · {selected.enabled ? "已启用" : "已停用"} · {entries.length} 条
-        </p>
+        <p>所有聊天均可使用 · {selected.enabled ? "已启用" : "已停用"} · {entries.length} 条</p>
         <div className="api-actions">
           <button
             onClick={() => {
@@ -1112,7 +1095,7 @@ export function Lorebooks() {
             <p key={i}>{w}</p>
           ))}
           <p className="hint">
-            导入会创建独立新副本，不覆盖已有世界书。默认不绑定世界、不设为全局；导入后请选择作用范围。
+            导入会创建独立新副本，不覆盖已有世界书。启用后可用于所有聊天。
           </p>
           <div className="api-actions">
             <button disabled={busy} onClick={() => setPreview(null)}>
@@ -1200,41 +1183,6 @@ export function Lorebooks() {
             />
             启用世界书
           </label>
-          <label className="lore-check">
-            <input
-              aria-label="全局世界书"
-              type="checkbox"
-              checked={bookForm.global}
-              onChange={(e) =>
-                setBookForm({ ...bookForm, global: e.target.checked })
-              }
-            />
-            全局可用（包含日常和所有世界）
-          </label>
-          <fieldset>
-            <legend>绑定用户世界（未设为全局时仅这些世界可用）</legend>
-            {worlds.map((w) => (
-              <label className="lore-check" key={w.id}>
-                <input
-                  aria-label={`绑定世界${w.name}`}
-                  type="checkbox"
-                  checked={bookForm.worldIds.includes(w.id)}
-                  onChange={(e) =>
-                    setBookForm({
-                      ...bookForm,
-                      worldIds: e.target.checked
-                        ? [...bookForm.worldIds, w.id]
-                        : bookForm.worldIds.filter((id) => id !== w.id),
-                    })
-                  }
-                />
-                {w.name}
-              </label>
-            ))}
-            {!worlds.length && (
-              <p className="hint">暂无世界；可保存为全局或暂不绑定。</p>
-            )}
-          </fieldset>
           <details>
             <summary>高级设置</summary>
             <label>
