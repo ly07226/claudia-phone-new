@@ -657,6 +657,21 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if (lastStaticBlock) lastStaticBlock.cacheBreakpoint = true;
         if (lastContextBlock) lastContextBlock.cacheBreakpoint = true;
 
+        // Enabled lorebooks must not silently disappear when a preset disables or omits a world-info marker.
+        // Preserve marker placement when available; only provide the missing category as a fallback.
+        for (const [identifier, entries] of [
+            ['worldInfoBefore', wbBeforeEntries],
+            ['worldInfoAfter', wbAfterEntries],
+        ] as const) {
+            if (!entries.length) continue;
+            const activeMarker = processingOrder.some(p => p.marker && p.identifier === identifier && isPromptEnabled(p, preset!.prompt_order));
+            if (activeMarker) continue;
+            const content = [...entries].sort((a,b)=>(b.priority??0)-(a.priority??0))
+                .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
+                .filter(Boolean).join('\\n\\n');
+            if (content) blocks.push({text:content,role:'system',depth:beforeHistoryDepth,order:orderIdx++,marker:`WB fallback: ${identifier}`});
+        }
+
         // World book at-depth entries (position=4) — injected at specific chat depth
         wbAtDepthEntries.forEach(entry => {
             let content = engine.expand(entry.content);
