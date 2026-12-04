@@ -511,6 +511,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         const wbAfterEntries = activatedWBEntries.filter(e => !isWBBeforePosition(e) && !isWBAtDepthPosition(e));
         const wbAtDepthEntries = activatedWBEntries.filter(e => isWBAtDepthPosition(e));
 
+        const injectedWorldMarkers = new Set<string>();
         let orderIdx = 0;
         let afterChatHistory = false;
         let afterOrderIdx = 0;
@@ -562,6 +563,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                     markerContent = engine.expand(markerContent);
                     markerContent = postProcessTrim(markerContent).trim();
                     if (markerContent) {
+                        if (p.identifier === 'worldInfoBefore' || p.identifier === 'worldInfoAfter') injectedWorldMarkers.add(p.identifier);
                         const xmlText = wrapXml(toXmlTag(p.identifier), markerContent);
                         if (afterChatHistory) {
                             blocks.push({
@@ -657,15 +659,14 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if (lastStaticBlock) lastStaticBlock.cacheBreakpoint = true;
         if (lastContextBlock) lastContextBlock.cacheBreakpoint = true;
 
-        // Enabled lorebooks must not silently disappear when a preset disables or omits a world-info marker.
+        // Activated lore entries must not silently disappear when a preset disables or omits a world-info marker.
         // Preserve marker placement when available; only provide the missing category as a fallback.
         for (const [identifier, entries] of [
             ['worldInfoBefore', wbBeforeEntries],
             ['worldInfoAfter', wbAfterEntries],
         ] as const) {
             if (!entries.length) continue;
-            const activeMarker = processingOrder.some(p => p.marker && p.identifier === identifier && isPromptEnabled(p, preset!.prompt_order));
-            if (activeMarker) continue;
+            if (injectedWorldMarkers.has(identifier)) continue;
             const content = [...entries].sort((a,b)=>(b.priority??0)-(a.priority??0))
                 .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
                 .filter(Boolean).join('\n\n');
@@ -687,6 +688,26 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
             });
         });
 
+    }
+
+    // Without a preset, activated lore entries must still be injected once.
+    if (!preset && activatedWBEntries.length) {
+        const engine = new MacroEngine(character.name, resolvedUserName, input.loadCharacters ?? (() => [character]));
+        applyTimeContextToMacroEngine(engine, promptTimeContext);
+        for (const entry of activatedWBEntries) {
+            const content = postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim();
+            if (!content) continue;
+            const atDepth = isWBAtDepthPosition(entry);
+            blocks.push({
+                text:content,
+                role:atDepth ? (entry.role??'system') : 'system',
+                depth:entry.insertionPosition==='after-conversation'?0
+                    :entry.insertionPosition==='before-conversation'?history.length
+                    :atDepth?(entry.insertionDepth??4):resolveBeforeHistoryDepth(history.length),
+                order:-(entry.priority??0),
+                marker:`WB: ${entry.primaryKeys.join(',')}`,
+            });
+        }
     }
 
     // --- CHAT HISTORY / SHORT-TERM MEMORY ---
