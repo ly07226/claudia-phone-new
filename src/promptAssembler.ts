@@ -372,6 +372,10 @@ function getMarkerContent(
 function resolveBeforeHistoryDepth(historyLength:number, chronologicalItemLength?:number){return Math.max(996,historyLength+2,(chronologicalItemLength??0)+2);}
 function formatStateValuesForPrompt(values:StateValue[]|null|undefined){return values?.length?values.map(v=>`[${v.name}:${v.value}]`).join(''):'无（首次对话）';}
 function formatChatTimestamp(at:number,options?:PromptTimestampOptions){return formatPromptTimestamp(at,options);}
+function worldBookInsertionOrder(entry:WorldBookEntry):number {
+    const value=entry.rawMetadata?.insertion_order;
+    return typeof value==='number'&&Number.isFinite(value)?value:50;
+}
 function isWBBeforePosition(entry:WorldBookEntry){return entry.insertionPosition==='before-profile';}
 function isWBAtDepthPosition(entry:WorldBookEntry){return ['at-depth','before-conversation','after-conversation'].includes(entry.insertionPosition);}
 
@@ -511,6 +515,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         const wbAfterEntries = activatedWBEntries.filter(e => !isWBBeforePosition(e) && !isWBAtDepthPosition(e));
         const wbAtDepthEntries = activatedWBEntries.filter(e => isWBAtDepthPosition(e));
 
+        const injectedWorldMarkers = new Set<string>();
         let orderIdx = 0;
         let afterChatHistory = false;
         let afterOrderIdx = 0;
@@ -545,6 +550,9 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
             }
 
             if (p.marker) {
+                // A preset can repeat a world-info marker; each activated entry must appear once.
+                if ((p.identifier === 'worldInfoBefore' || p.identifier === 'worldInfoAfter')
+                    && injectedWorldMarkers.has(p.identifier)) continue;
 
                 let markerContent = getMarkerContent(
                     p.identifier, character, userPersonaText,
@@ -562,6 +570,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                     markerContent = engine.expand(markerContent);
                     markerContent = postProcessTrim(markerContent).trim();
                     if (markerContent) {
+                        if (p.identifier === 'worldInfoBefore' || p.identifier === 'worldInfoAfter') injectedWorldMarkers.add(p.identifier);
                         const xmlText = wrapXml(toXmlTag(p.identifier), markerContent);
                         if (afterChatHistory) {
                             blocks.push({
@@ -657,6 +666,29 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if (lastStaticBlock) lastStaticBlock.cacheBreakpoint = true;
         if (lastContextBlock) lastContextBlock.cacheBreakpoint = true;
 
+        // Activated lore entries must not silently disappear when a preset disables or omits a world-info marker.
+        // Preserve marker placement when available; only provide the missing category as a fallback.
+        for (const [identifier, entries] of [
+            ['worldInfoBefore', wbBeforeEntries],
+            ['worldInfoAfter', wbAfterEntries],
+        ] as const) {
+            if (!entries.length) continue;
+            if (injectedWorldMarkers.has(identifier)) continue;
+            const content = [...entries].sort((a,b)=>(b.priority??0)-(a.priority??0))
+                .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
+                .filter(Boolean).join('\n\n');
+            if (content) {
+                // Place fallback on the correct side of the actual character description,
+                // rather than appending both world-info categories at the end of the prefix.
+                const charBlock = blocks.find(block => block.marker === 'charDescription');
+                const charDepth = charBlock?.depth ?? beforeHistoryDepth;
+                const charOrder = charBlock?.order ?? orderIdx++;
+                const before = identifier === 'worldInfoBefore';
+                blocks.push({text:content,role:'system',depth:charDepth,
+                    order:charOrder + (before ? -0.5 : 0.5),marker:`WB fallback: ${identifier}`});
+            }
+        }
+
         // World book at-depth entries (position=4) — injected at specific chat depth
         wbAtDepthEntries.forEach(entry => {
             let content = engine.expand(entry.content);
@@ -667,11 +699,33 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 text: content,
                 role: entry.role??"system",
                 depth: entry.insertionPosition==='before-conversation'?history.length:entry.insertionPosition==='after-conversation'?0:(entry.insertionDepth??4),
-                order: -(entry.priority ?? 0),
+                order: worldBookInsertionOrder(entry),
                 marker: `WB: ${entry.primaryKeys.join(",")}`,
             });
         });
 
+    }
+
+    // Without a preset, activated lore entries must still be injected once.
+    if (!preset && activatedWBEntries.length) {
+        const engine = new MacroEngine(character.name, resolvedUserName, input.loadCharacters ?? (() => [character]));
+        applyTimeContextToMacroEngine(engine, promptTimeContext);
+        for (const entry of activatedWBEntries) {
+            const content = postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim();
+            if (!content) continue;
+            const atDepth = isWBAtDepthPosition(entry);
+            blocks.push({
+                text:content,
+                role:atDepth ? (entry.role??'system') : 'system',
+                depth:entry.insertionPosition==='after-conversation'?0
+                    :entry.insertionPosition==='before-conversation'?history.length
+                    :atDepth?(entry.insertionDepth??4):resolveBeforeHistoryDepth(history.length),
+                order:atDepth?worldBookInsertionOrder(entry)
+                    :entry.insertionPosition==='before-profile' ? -(entry.priority??0)-100000
+                    :-(entry.priority??0),
+                marker:`WB: ${entry.primaryKeys.join(',')}`,
+            });
+        }
     }
 
     // --- CHAT HISTORY / SHORT-TERM MEMORY ---

@@ -47,9 +47,8 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
   if(images.length)imagesByMessage.set(m.id,images);
  }
  const allBooks=options.externalLore?[]:await db.lorebooks.toArray();
- const inScope=(b:typeof allBooks[number])=>b.global||conversation.mode==='world'&&!!conversation.worldId&&b.worldIds.includes(conversation.worldId);
- const worldBooks=allBooks.filter(inScope);
- const skippedBooks=allBooks.filter(b=>!inScope(b)||!b.enabled).map(b=>({lorebookId:b.id,reason:!inScope(b)?'out-of-scope' as const:'book-disabled' as const}));
+ const worldBooks=allBooks;
+ const skippedBooks=allBooks.filter(b=>!b.enabled).map(b=>({lorebookId:b.id,reason:'book-disabled' as const}));
  const loreEntries=worldBooks.length?await db.loreEntries.where('lorebookId').anyOf(worldBooks.map(b=>b.id)).toArray():[];
  const theme=await db.themes.get('global');
  const identity=theme?.userIdentities?.[conversation.mode==='world'?`world:${conversation.worldId}`:'daily'];
@@ -76,11 +75,11 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
  const sourceBlocks:PromptSourceBlock[]=[];
  const loreDecisions: {entry:typeof loreEntries[number];reason:LoreDiagnostic['reason']}[]=[];
  const messages=assemblePromptPayload({onLoreEntry:(entry,reason)=>loreDecisions.push({entry,reason}),onSourceBlock:block=>sourceBlocks.push(block),character,world,worldProfile,history,imagesByMessage,validQuotes,preset,loadCharacters:()=>characters,customStickerNames:catalog===intro?'':catalog.replace(/[{}]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')),worldBooks,loreEntries,regexes:[],appId:'chat',appTags:['chat','text',...(purpose?[purpose,'operation']:['interactive'])],userIdentity:identity,userName:identity?.name||'你',enableVision:true,timeAware:!!conversation.chatSettings?.followRealTime,scheduleSummary:time?.content,coreMemories:parts.core?parts.boundary+parts.core:'',longTermMemories:longData?parts.boundary+longData:'',currentInput:options.currentInput});
- const markerUsed=(e:typeof loreEntries[number])=>sourceBlocks.some(b=>e.insertionPosition==='before-profile'?b.marker==='worldInfoBefore':e.insertionPosition==='after-profile'?b.marker==='worldInfoAfter':b.marker===`WB: ${e.primaryKeys.join(',')}`);
+ const markerUsed=(e:typeof loreEntries[number])=>sourceBlocks.some(b=>e.insertionPosition==='before-profile'?(b.marker==='worldInfoBefore'||b.marker==='WB fallback: worldInfoBefore'):e.insertionPosition==='after-profile'?(b.marker==='worldInfoAfter'||b.marker==='WB fallback: worldInfoAfter'):b.marker===`WB: ${e.primaryKeys.join(',')}`);
  const diagnostics:LoreDiagnostic[]=loreDecisions.map(({entry:e,reason})=>{const actual=reason==='injected'&&!markerUsed(e)?'prompt-disabled':reason;return {entryId:e.id,lorebookId:e.lorebookId,triggerMode:e.constant?'constant':'history',scanAssistant:e.constant?null:true,scannedMessageCount:e.constant?0:Math.min(10,history.length),matchedMessages:[],crossMessageMatch:false,attribution:'unavailable',outcome:actual==='injected'?'injected':'skipped',completeness:actual==='injected'?'full':'omitted',reason:actual};});
  recordLoreTrace(conversation,diagnostics,skippedBooks);
  const sources:SourceInput[]=sourceBlocks.filter(b=>!/worldInfo|WB:/i.test(b.marker??'')).map(b=>({source:/memory/i.test(b.marker??'')&&!/shortTermMemory/i.test(b.marker??'')?'memory':/History|shortTermMemory/i.test(b.marker??'')?'history':/calendarSchedule/i.test(b.marker??'')?'time':'persona',text:b.text,role:b.role,depth:b.depth}));
- for(const {entry:e,reason} of loreDecisions)if(reason==='injected'&&markerUsed(e))sources.push({source:'lore',text:e.content,role:['before-profile','after-profile'].includes(e.insertionPosition)?'system':e.role??'system',position:e.insertionPosition,depth:e.insertionDepth,scope:worldBooks.find(b=>b.id===e.lorebookId)?.global?'global':'world'});
- registerRequestDiagnostics(conversation.mode,messages,sources,{lore:diagnostics.map(d=>({trigger:d.triggerMode,outcome:d.outcome,completeness:d.completeness,reason:d.reason,scanned:d.scannedMessageCount,matchedUser:0,matchedAssistant:0,crossMessage:false})),skippedBooks:{disabled:skippedBooks.filter(b=>b.reason==='book-disabled').length,outOfScope:skippedBooks.filter(b=>b.reason==='out-of-scope').length},history:{available:path.length,included:history.length},memory:lastMemoryContextTrace(conversation.id)??undefined});
+ for(const {entry:e,reason} of loreDecisions)if(reason==='injected'&&markerUsed(e))sources.push({source:'lore',text:e.content,role:['before-profile','after-profile'].includes(e.insertionPosition)?'system':e.role??'system',position:e.insertionPosition,depth:e.insertionDepth,scope:'global'});
+ registerRequestDiagnostics(conversation.mode,messages,sources,{lore:diagnostics.map(d=>({trigger:d.triggerMode,outcome:d.outcome,completeness:d.completeness,reason:d.reason,scanned:d.scannedMessageCount,matchedUser:0,matchedAssistant:0,crossMessage:false})),skippedBooks:{disabled:skippedBooks.filter(b=>b.reason==='book-disabled').length,outOfScope:0},history:{available:path.length,included:history.length},memory:lastMemoryContextTrace(conversation.id)??undefined});
  return messages;
 }
