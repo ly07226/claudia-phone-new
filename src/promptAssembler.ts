@@ -546,6 +546,9 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
             }
 
             if (p.marker) {
+                // A preset can repeat a world-info marker; each activated entry must appear once.
+                if ((p.identifier === 'worldInfoBefore' || p.identifier === 'worldInfoAfter')
+                    && injectedWorldMarkers.has(p.identifier)) continue;
 
                 let markerContent = getMarkerContent(
                     p.identifier, character, userPersonaText,
