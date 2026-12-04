@@ -1182,41 +1182,6 @@ export function Lorebooks() {
             />
             启用世界书
           </label>
-          <details>
-            <summary>高级设置</summary>
-            <label>
-              默认关键词扫描深度
-              <input
-                aria-label="世界书扫描深度"
-                type="number"
-                min={1}
-                max={30}
-                value={bookForm.scanDepth}
-                onChange={(e) =>
-                  setBookForm({
-                    ...bookForm,
-                    scanDepth: e.target.valueAsNumber,
-                  })
-                }
-              />
-            </label>
-            <label>
-              字符预算
-              <input
-                aria-label="世界书字符预算"
-                type="number"
-                min={100}
-                max={8000}
-                value={bookForm.charBudget}
-                onChange={(e) =>
-                  setBookForm({
-                    ...bookForm,
-                    charBudget: e.target.valueAsNumber,
-                  })
-                }
-              />
-            </label>
-          </details>
           <div className="actions">
             <button
               type="button"
