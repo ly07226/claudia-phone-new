@@ -231,7 +231,8 @@ export function parseLorebook(
         if (
           r.position === undefined ||
           r.position === 1 ||
-          r.position === "after_char"
+          [2, 3, 5, 6, 7].includes(r.position as number) ||
+          ["after_char", "before_an", "after_an", "before_em", "after_em"].includes(r.position as string)
         )
           e.insertionPosition = "after-profile";
         else if (r.position === 0 || r.position === "before_char")
@@ -245,7 +246,7 @@ export function parseLorebook(
         if (r.scanDepth !== undefined && r.scanDepth !== null)
           e.scanDepth = r.scanDepth as number;
         if (e.insertionPosition === "at-depth")
-          e.insertionDepth = (r.depth ?? r.insertionDepth ?? 0) as number;
+          e.insertionDepth = (r.depth ?? r.insertionDepth ?? 4) as number;
         e.role =
           r.role === undefined
             ? "system"
