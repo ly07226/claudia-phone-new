@@ -104,9 +104,8 @@ export function injectLore(
 
 export async function loreForConversation(c:Conversation,history:Message[],remainingBudget?:number,random:()=>number=Math.random){
  const all=await db.lorebooks.toArray();
- const inScope=(b:Lorebook)=>b.global||(c.mode==='world'&&!!c.worldId&&b.worldIds.includes(c.worldId));
- const books=all.filter(inScope);
+ const books=all;
  const rows=books.length?await db.loreEntries.where('lorebookId').anyOf(books.map(b=>b.id)).toArray():[];
  const candidates=rows.map(entry=>({entry,book:books.find(b=>b.id===entry.lorebookId)!}));
- return {...planLore(candidates,history,remainingBudget,random),skippedBooks:all.filter(b=>!inScope(b)||!b.enabled).map(b=>({lorebookId:b.id,reason:!inScope(b)?'out-of-scope' as const:'book-disabled' as const})),entryScopes:Object.fromEntries(candidates.map(({entry,book})=>[entry.id,book.global?'global' as const:'world' as const]))};
+ return {...planLore(candidates,history,remainingBudget,random),skippedBooks:all.filter(b=>!b.enabled).map(b=>({lorebookId:b.id,reason:'book-disabled' as const})),entryScopes:Object.fromEntries(candidates.map(({entry,book})=>[entry.id,'global' as const]))};
 }
