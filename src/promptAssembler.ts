@@ -682,7 +682,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 // rather than appending both world-info categories at the end of the prefix.
                 const charBlock = blocks.find(block => block.marker === 'charDescription');
                 const charDepth = charBlock?.depth ?? beforeHistoryDepth;
-                const charOrder = charBlock?.order ?? 0;
+                const charOrder = charBlock?.order ?? orderIdx++;
                 const before = identifier === 'worldInfoBefore';
                 blocks.push({text:content,role:'system',depth:charDepth,
                     order:charOrder + (before ? -0.5 : 0.5),marker:`WB fallback: ${identifier}`});
@@ -720,7 +720,9 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 depth:entry.insertionPosition==='after-conversation'?0
                     :entry.insertionPosition==='before-conversation'?history.length
                     :atDepth?(entry.insertionDepth??4):resolveBeforeHistoryDepth(history.length),
-                order:atDepth?worldBookInsertionOrder(entry):-(entry.priority??0),
+                order:atDepth?worldBookInsertionOrder(entry)
+                    :entry.insertionPosition==='before-profile' ? -(entry.priority??0)-100000
+                    :-(entry.priority??0),
                 marker:`WB: ${entry.primaryKeys.join(',')}`,
             });
         }
