@@ -47,7 +47,7 @@ Deno.serve(async req=>{
   let generated:string|null=null,reason:string|null=null;
   try{
    const [p,s,h]=await Promise.all([
-    db.from("claudia_qq_ai_profiles").select("user_id,model,endpoint,api_key_ciphertext").eq("binding_id",row.binding_id).eq("enabled",true).maybeSingle(),
+    db.from("claudia_qq_ai_profiles").select("user_id,model,endpoint,api_key_ciphertext,system_prompt").eq("binding_id",row.binding_id).eq("enabled",true).maybeSingle(),
     db.from("claudia_qq_context_snapshots").select("user_id,context_messages,context_data").eq("binding_id",row.binding_id).maybeSingle(),
     db.rpc("claudia_qq_history_context",{p_user_id:row.user_id,p_binding_id:row.binding_id,p_before:row.received_at,p_before_id:row.id,p_terms:recallTerms(row.body)})
    ]);
@@ -64,6 +64,13 @@ Deno.serve(async req=>{
    if(!endpointAllowed(profile.endpoint))throw Error("invalid_endpoint");
    if(!Array.isArray(snapshot.context_messages)||!snapshot.context_messages.some((m:any)=>m?.role==="system"))throw Error("invalid_context");
    const effective=await prepareQqRequestContext(snapshot.context_messages,snapshot.context_data??null,h.data?.recent??[],h.data?.recalled??[],row.body);
+   // Fallback for snapshots synced before the phone started sending an
+   // explicit persona: use the stored system prompt, but only when it is
+   // a real persona text — the old hard-coded generic line ("严格遵循当前
+   // 授权同步的角色有效上下文。") is not a persona and must not be sent.
+   const storedPrompt=typeof profile.system_prompt==='string'?profile.system_prompt.trim():'';
+   const genericPrompts=['严格遵循当前授权同步的角色有效上下文。','请严格遵循当前已授权同步的角色有效上下文，不得自行编造角色设定。'];
+   if(!snapshot.context_data?.persona&&storedPrompt&&!genericPrompts.includes(storedPrompt))effective.unshift({role:'system',content:storedPrompt});
    const apiKey=await decrypt(profile.api_key_ciphertext,encryption);
    const response=await fetch(profile.endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+apiKey},
     body:JSON.stringify({model:profile.model,messages:effective,stream:false}),

@@ -17,7 +17,7 @@ export function validContextData(value) {
     if (!value || typeof value !== 'object')
         return false;
     const d = value;
-    return typeof d.conversationId === 'string' && typeof d.characterId === 'string' && typeof d.timelineId === 'string' && Number.isInteger(d.epoch) && d.epoch >= 0 && (d.includedQqReplyIds===undefined||Array.isArray(d.includedQqReplyIds)&&d.includedQqReplyIds.length<=64&&d.includedQqReplyIds.every(id=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)))&&Array.isArray(d.includedQqIds) && d.includedQqIds.length <= 64 && d.includedQqIds.every(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) && Array.isArray(d.documents) && d.documents.length <= 4000 && new Set(d.documents.map(x => x?.id)).size === d.documents.length && d.documents.every(x => x && typeof x.id === 'string' && x.id.length <= 180 && ['core', 'long', 'summary', 'lore'].includes(x.kind) && typeof x.content === 'string' && x.content.length <= (x.kind==='lore'?80000:24000)) && JSON.stringify(d).length <= 2000000;
+    return typeof d.conversationId === 'string' && typeof d.characterId === 'string' && typeof d.timelineId === 'string' && Number.isInteger(d.epoch) && d.epoch >= 0 && (d.persona===undefined||typeof d.persona==='string'&&d.persona.length<=24000)&&(d.personaSummary===undefined||typeof d.personaSummary==='string'&&d.personaSummary.length<=200)&&(d.includedQqReplyIds===undefined||Array.isArray(d.includedQqReplyIds)&&d.includedQqReplyIds.length<=64&&d.includedQqReplyIds.every(id=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)))&&Array.isArray(d.includedQqIds) && d.includedQqIds.length <= 64 && d.includedQqIds.every(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) && Array.isArray(d.documents) && d.documents.length <= 4000 && new Set(d.documents.map(x => x?.id)).size === d.documents.length && d.documents.every(x => x && typeof x.id === 'string' && x.id.length <= 180 && ['core', 'long', 'summary', 'lore'].includes(x.kind) && typeof x.content === 'string' && x.content.length <= (x.kind==='lore'?80000:24000)) && JSON.stringify(d).length <= 2000000;
 }
 export function documentPatch(previous, next) {
     const old = new Map(previous.map(d => [d.id, d]));
@@ -40,6 +40,16 @@ function baseRequestContext(snapshot, data, recent, recalled, query) {
     if (!validContext(snapshot))
         throw Error('invalid_context');
     const effective = snapshot.map(m => ({ ...m }));
+    // Persona is explicit snapshot data, not a preset-marker side effect:
+    // it goes first so the model always answers as this character, even
+    // when the preset disables the charDescription / charPersonality
+    // markers. Skip it only when a snapshot message already carries the
+    // whole persona block (e.g. the phone prepended it when no marker
+    // did), to avoid sending it twice.
+    const persona = typeof data?.persona === 'string' ? data.persona.trim() : '';
+    if (persona && !effective.some(m => m.role === 'system' && m.content.includes(persona))) {
+        effective.unshift({ role: 'system', content: persona });
+    }
     // Do not discard an unanswered local user message: it is part of shared history.
     const included = new Set(data?.includedQqIds ?? []);
     const prior = recent.filter(m => !included.has(m.id)&&!(m.in_reply_to&&data?.includedQqReplyIds?.includes(m.in_reply_to)) && (m.direction === 'inbound' || m.direction === 'outbound' && m.status === 'sent'));
