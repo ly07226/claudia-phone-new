@@ -81,6 +81,44 @@ export function hasWorldBookBinding(
   return resolveWorldBookIds(bindings, characterId, appId) !== undefined;
 }
 
+export type BindingWinnerLayer =
+  | 'global'
+  | 'app'
+  | 'character'
+  | 'override';
+
+/** Which layer supplies the merged worldBookIds (null when no layer sets any). Used by the binding settings UI to show the effective result. */
+export function describeBindingWinner(
+  bindings: BindingConfig | null | undefined,
+  characterId: string,
+  appId = 'chat',
+): {
+  layer: BindingWinnerLayer | null;
+  worldBookIds: string[] | undefined;
+  enableWorldBooks: boolean | undefined;
+} {
+  const character = bindings?.characterBindings?.find(
+    (b) => b.characterId === characterId,
+  );
+  const layers: { layer: BindingWinnerLayer; slot: BindingSlot | undefined }[] =
+    [
+      { layer: 'global', slot: bindings?.globalDefaults },
+      { layer: 'app', slot: bindings?.appDefaults?.[appId] },
+      { layer: 'character', slot: character?.defaults },
+      { layer: 'override', slot: character?.appOverrides?.[appId] },
+    ];
+  let winner: BindingWinnerLayer | null = null;
+  for (const { layer, slot } of layers) {
+    if (slot?.worldBookIds && slot.worldBookIds.length > 0) winner = layer;
+  }
+  const resolved = resolveBinding(bindings, characterId, appId);
+  return {
+    layer: winner,
+    worldBookIds: resolved.worldBookIds,
+    enableWorldBooks: resolved.enableWorldBooks,
+  };
+}
+
 export function selectWorldBooks(
   books: Lorebook[],
   options: {
@@ -101,7 +139,17 @@ export function selectWorldBooks(
       !!options.worldId &&
       book.worldIds.includes(options.worldId));
 
-  if (options.enableWorldBooks === false) {
+  const resolved = resolveBinding(
+    options.bindings ?? null,
+    options.characterId,
+    options.appId ?? 'chat',
+  );
+  // Callers (chat / lore) don't pass enableWorldBooks yet; fall back to the
+  // resolved binding slot so the setting in the binding UI actually applies.
+  // Explicit caller value still wins.
+  const enableWorldBooks =
+    options.enableWorldBooks ?? resolved.enableWorldBooks;
+  if (enableWorldBooks === false) {
     for (const book of books) {
       skipped.push({
         lorebookId: book.id,
@@ -111,11 +159,7 @@ export function selectWorldBooks(
     return { selected, skipped };
   }
 
-  const boundIds = resolveWorldBookIds(
-    options.bindings ?? null,
-    options.characterId,
-    options.appId ?? 'chat',
-  );
+  const boundIds = resolved.worldBookIds;
   if (boundIds !== undefined) {
     // Binding mode: only the resolved slot ids, deduped, enabled only.
     const wanted = new Set(boundIds);

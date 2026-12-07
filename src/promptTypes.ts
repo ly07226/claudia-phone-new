@@ -268,6 +268,13 @@ export type BindingSlot = {
     userIdentityId?: string;
     worldBookIds?: string[];
     regexIds?: string[];
+    /**
+     * Whether worldbooks inject for this scope. Undefined means "not set here,
+     * inherit from the layer below" (Float promptProfile.enableWorldBooks;
+     * default on when no layer sets it). Merged by the same layer order as
+     * worldBookIds: global -> app -> character -> character app override.
+     */
+    enableWorldBooks?: boolean;
 };
 
 // Character binding: character defaults + per-app overrides

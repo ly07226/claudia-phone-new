@@ -1,4 +1,5 @@
 import { LoreDiagnostics } from "./LoreTriggerDiagnostics";
+import { WorldBookBindingEditor } from "./WorldBookBindingEditor";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import { evaluateRegex, regexError } from "./loreRegex";
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
@@ -991,6 +992,7 @@ export function Lorebooks() {
         </p>
       )}
       <LoreDiagnostics />
+      <WorldBookBindingEditor />
       <div className="lore-toolbar">
         <button
           className="primary"
