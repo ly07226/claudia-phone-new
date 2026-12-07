@@ -52,7 +52,7 @@ export async function inspectBackupZip(file:File,signal?:AbortSignal) {
 }
 function zipError(e:unknown,signal?:AbortSignal):BackupError {
   checkAbort(signal);if(e instanceof BackupError)return e;
-  if(e instanceof Error&&['Invalid password','Invalid signature','Invalid CRC32'].includes(e.message))return new BackupError(e.message==='Invalid CRC32'?'ZIP 内容校验失败，文件可能不完整或已被修改；未执行恢复。':'加密 ZIP 密码校验或认证未通过，无法区分密码错误与文件损坏；未执行恢复。','ZIP_INTEGRITY');
+  if(e instanceof Error&&['Invalid password','Invalid signature','Invalid CRC32'].includes(e.message))return new BackupError(e.message==='Invalid CRC32'?'ZIP 内容校验失败（CRC32 不符），文件可能不完整或已被修改；未执行恢复。':e.message==='Invalid password'?'加密 ZIP 密码错误；未执行恢复。':'ZIP 签名校验失败，文件可能不完整或已被修改；未执行恢复。','ZIP_INTEGRITY');
   return withBackupPhase(e,'zip-read');
 }
 /** Lazily extracts one ZIP member at a time. Compatible with historical ZIP versions 1–3.
@@ -64,6 +64,7 @@ export async function openStreamingBackupZip(file:File,signal?:AbortSignal) {
   let closed=false;
   return {
     version:opened.info.version,
+    info:opened.info,
     names:[...entries.keys()],
     async read(name:string,password?:string) {
       ensure(!closed,'ZIP 读取器已关闭。');
@@ -110,9 +111,10 @@ export async function packBackupZip(snapshot:BackupExport,password?:string,signa
   // The archive ceiling applies to the compressed output, not the uncompressed input.
   // Enforce it incrementally in the ZIP sink below, allowing compressible backups.
   checkAbort(signal);
+  const runPack = async (zipOptions: typeof options) => {
   const {ZipWriter,BlobReader}=await import('@zip.js/zip.js');const chunks:Blob[]=[];let size=0;
   const sink=new WritableStream<Uint8Array>({write(chunk){checkAbort(signal);size+=chunk.byteLength;checkZipSize(size);chunks.push(new Blob([chunk as Uint8Array<ArrayBuffer>]));}});
-  const writer=new ZipWriter(sink,{...options,level:6,zip64:false});
+  const writer=new ZipWriter(sink,{...zipOptions,level:6,zip64:false});
   const inner=snapshot.manifest.credentials==='encrypted';
   const info:ZipInfo={format:'claudia-phone-zip',version:portableWechat?3:inner?2:1,encryption:inner?'aes-gcm-backup':password?'winzip-aes-256':'none',payloadFormat:'claudia-phone-backup',...(inner?{encryptionParameters:{cipher:'AES-256-GCM',kdf:'PBKDF2-SHA256',iterations:600000,authentication:'GCM-128 + HMAC-SHA256'}}:password?{encryptionParameters:{cipher:'AES-256-CTR',kdf:'PBKDF2-HMAC-SHA1',iterations:1000,authentication:'HMAC-SHA1-80'}}:{})};
   try{
@@ -123,19 +125,50 @@ export async function packBackupZip(snapshot:BackupExport,password?:string,signa
     if(portableWechat){ensure(inner&&!!password,'微信身份只能加入加密 ZIP。');ensure(portableWechat.size<=32768,'微信身份附件超出安全限制。');await writer.add(wechatName,new BlobReader(portableWechat),settings);}
     await writer.close();checkAbort(signal);checkZipSize(size);return new File(chunks,`Claudia-Phone-Backup-${new Date().toISOString().slice(0,10)}.zip`,{type:'application/zip'});
   }catch(e){chunks.length=0;checkAbort(signal);if(e instanceof BackupError)throw e;throw withBackupPhase(e,'zip-pack');}
+  };
+  // Prefer worker + CompressionStream compression; a worker or stream failure
+  // falls back to the previous in-thread settings instead of failing the pack.
+  const accelerated = typeof CompressionStream === 'function'
+    ? {...options, useWebWorkers: true, useCompressionStream: true}
+    : options;
+  if (accelerated !== options) {
+    try { return await runPack(accelerated); }
+    catch (e) { checkAbort(signal); if (e instanceof BackupError) throw e; /* fall through to legacy settings */ }
+  }
+  return await runPack(options);
 }
-export async function createZipBackup(options:{closedOtherClients:boolean;includeCredentials?:boolean;credentialConsent?:boolean;database?:import("dexie").default;password?:string;signal?:AbortSignal;onProgress?:(p:BackupProgress)=>void;onWarning?:(message:string)=>void}) {
+export async function createZipBackup(options:{closedOtherClients:boolean;includeCredentials?:boolean;credentialConsent?:boolean;database?:import("dexie").default;password?:string;signal?:AbortSignal;onProgress?:(p:BackupProgress)=>void;onWarning?:(message:string)=>void;excludeTables?:import("./backupFormat").BackupTable[]}) {
   if(typeof WritableStream!=='function'||typeof File!=='function'||typeof Blob!=='function')throw new BackupError('当前浏览器缺少 ZIP 所需的文件或流能力，请使用支持的 Safari 版本；没有省略任何数据。','CAPABILITY');
   // Never silently omit an existing WeChat cloud identity from a full encrypted backup.
   const portableWechat=options.includeCredentials&&options.password?await exportWechatIdentity(options.password).catch(e=>{if(e instanceof Error&&e.message==='本机没有微信 Supabase 配置。')return undefined;throw e;}):undefined;
   if(options.includeCredentials&&!options.password)options.onWarning?.('无密码 ZIP 包含 API Key，但不包含需独立加密的微信登录会话；微信登录身份不会被清除。');
-  const snapshot=await createBackup({database:options.database,closedOtherClients:options.closedOtherClients,includeCredentials:options.includeCredentials,credentialConsent:options.credentialConsent,password:options.password,signal:options.signal,onProgress:options.onProgress});
+  const snapshot=await createBackup({database:options.database,closedOtherClients:options.closedOtherClients,includeCredentials:options.includeCredentials,credentialConsent:options.credentialConsent,password:options.password,signal:options.signal,onProgress:options.onProgress,formatVersion:4,excludeTables:options.excludeTables});
   let completed:File|undefined;
   try{try{completed=await packBackupZip(snapshot,options.password,options.signal,options.onProgress,portableWechat);return completed;}catch(e){throw withBackupPhase(e,'zip-pack');}}
   finally{try{await snapshot.dispose();}catch(e){if(completed)options.onWarning?.(withBackupPhase(e,'export-cleanup').message);/* Never replace a primary failure or discard a complete ZIP because temp cleanup failed. */}}
 }
 export async function verifyZipBackup(file:File,password?:string,signal?:AbortSignal) {
-  const files=await readBackupZip(file,password,signal);const result=await readBackup(files,{mode:'verify',password,signal});return {files,result};
+  // Streaming verification: the manifest and each part are read one at a
+  // time through openStreamingBackupZip; the archive is never fully
+  // extracted into memory. Returns only the verification result — callers
+  // that need the extracted files should use readBackupZip.
+  const zip=await openStreamingBackupZip(file,signal);
+  try{
+    const info=zip.info;
+    ensure(info.format==='claudia-phone-zip'&&info.payloadFormat==='claudia-phone-backup'&&((info.version===1&&['none','winzip-aes-256'].includes(info.encryption))||([2,3].includes(info.version)&&info.encryption==='aes-gcm-backup')),"ZIP 备份版本暂不支持，未丢弃未知数据。");
+    ensure(info.encryption==='none'||!!password,"请填写备份密码。");
+    const manifests=zip.names.filter(n=>n.endsWith('.manifest.json'));
+    ensure(manifests.length===1,"ZIP 缺少唯一的备份清单。");
+    const manifestFile=await zip.read(manifests[0],password);
+    let m:any;try{m=JSON.parse(await manifestFile.text());}catch{throw new BackupError("ZIP 内备份清单无法解析。");}
+    ensure(info.encryption!=='aes-gcm-backup'||(m.credentials==='encrypted'&&m.encryption?.algorithm==='AES-GCM'&&m.encryption?.kdf==='PBKDF2-SHA256'&&m.encryption?.iterations===600000),"ZIP 声明的加密保护与内部数据不一致，已拒绝读取。");
+    ensure(Array.isArray(m.parts)&&m.parts.length<=zipLimits.entries-2-(info.version===3?1:0),"ZIP 备份文件列表无效。");
+    const names=[manifests[0],...m.parts.map((p:any)=>p.name)];
+    ensure(new Set(names).size===names.length&&names.every(n=>typeof n==='string'&&safeName(n))&&zip.names.length===names.length+(info.version===3?1:0)&&names.every(n=>zip.names.includes(n)),"ZIP 内文件缺失、重复或包含未知数据，未执行恢复。");
+    if(info.version===3)await validateBackupZipIdentity(zip,password);
+    const result=await readBackup([manifestFile],{mode:'verify',password,signal,partNames:names,loadPart:(name)=>zip.read(name,password)});
+    return {result};
+  }finally{await zip.close();}
 }
 
 /** Invoke only after the main database restore has been committed successfully. */

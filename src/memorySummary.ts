@@ -20,6 +20,7 @@ import {maybeBuildCoreMemory} from './memoryCoreBuilder';
 import {SummaryFormatError,summaryPrompt} from './memorySummaryFormat';
 export {parseSummary} from './memorySummaryFormat';
 import {memoryTokenCost} from './memoryContext';
+import {sha,utf8} from './backupFormat';
 import {buildSummaryInputsCooperative} from './memorySummaryChunks';
 import {taggedSummaryFingerprint as summarySourceFingerprint,summaryVerifier} from './summarySourceFingerprint';
 import {memoryLimits,type MemoryScope} from './memoryTypes';
@@ -80,6 +81,18 @@ function autoSummaryPaused(state:import('./memorySummaryTypes').MemorySummarySta
  return !(state.autoRecoveries===undefined&&state.job?.status==='failed'&&['format','empty','interrupted','timeout','provider','stale-path'].includes(state.job.error??'')&&!['quota','auth','safety','configuration'].includes(state.job.failureKind??''));
 }
 interface Claim {job:MemorySummaryJob;turns:SummaryTurn[];inputs:string[];reviewTurns:{messages:{role:string;content:string}[]}[]}
+/** Checkpoints no longer store full chunk texts. A stored checkpoint keeps
+ * only SHA-256 hashes of its chunks; the texts are rebuilt from the source
+ * messages and verified on resume. A hash mismatch means the source or the
+ * chunking changed: the checkpoint is dropped and the interval is re-claimed
+ * from scratch. Nothing the user wrote is lost — the source messages remain,
+ * and only already-derived intermediate facts are re-derived. */
+async function inputPlanHashes(inputs:string[]){return {hashes:await Promise.all(inputs.map(s=>sha(utf8(s))))};}
+async function slimCheckpoint(cp:import('./memorySummaryTypes').SummaryCheckpoint){
+ if(cp.inputs&&!cp.inputPlan)cp.inputPlan=await inputPlanHashes(cp.inputs);
+ delete cp.inputs;
+ return cp;
+}
 async function claim(scope:MemoryScope,manual:boolean,initialized=false):Promise<Claim|undefined>{
  const budget=summaryRequestBudget((await getSummaryApi(scope).catch(()=>({config:{maxTokens:3000}}))).config);
  const initial=await db.conversations.get(scope.conversationId);
@@ -127,10 +140,25 @@ async function claim(scope:MemoryScope,manual:boolean,initialized=false):Promise
   if(inputs.length>summaryLimits.maxChunks||inputs.reduce((n,s)=>n+memoryTokenCost(s),0)>8*1024*1024)oversized=true;
   const fits=group.length>0&&!oversized;
   const claimedSourceFingerprint=group.length?await summarySourceFingerprint({turns:group.map(x=>x.ref)},data.nodes.map(n=>n.message)):undefined;
-  const resume=previous&&scopeKey(previous.scope)===scopeKey(scope)&&previous.timelineId===data.t.id&&previous.throughNodeId===group.at(-1)?.nodeId&&JSON.stringify(previous.turns)===JSON.stringify(group.map(x=>x.ref))&&state.job?.sourceFingerprint===claimedSourceFingerprint;
-  if(resume){inputs=previous!.inputs;if(manual||state.job?.status==='failed'){previous!.recoveries=0;previous!.attempts=inputs.map((_,i)=>previous!.completed[i]?previous!.attempts?.[i]??0:0);}}
-  if(fits&&!resume&&previous?.completed.length){if((state.checkpointArchive?.length??0)>=3)throw Error('历史检查点保留容量已满，未丢弃原结果，也未请求模型。');state.checkpointArchive=[...(state.checkpointArchive??[]),previous];}
-  if(fits&&!resume)state.checkpoint={planVersion:2,attempts:inputs.map(()=>0),recoveries:0,scope:structuredClone(scope),timelineId:data.t.id,throughNodeId:group.at(-1)!.nodeId,turns:group.map(x=>x.ref),inputs,completed:[]};
+  const resumeCandidate=previous&&scopeKey(previous.scope)===scopeKey(scope)&&previous.timelineId===data.t.id&&previous.throughNodeId===group.at(-1)?.nodeId&&JSON.stringify(previous.turns)===JSON.stringify(group.map(x=>x.ref))&&state.job?.sourceFingerprint===claimedSourceFingerprint;
+  let resume=false;
+  if(resumeCandidate){
+    if(previous!.inputPlan){
+      // The fresh build above already rebuilt the chunk texts from the
+      // source messages; resume only if every chunk still hashes the same.
+      const hashes=await inputPlanHashes(inputs);
+      resume=hashes.hashes.length===previous!.inputPlan.hashes.length&&hashes.hashes.every((h,i)=>h===previous!.inputPlan!.hashes[i]);
+    }else if(previous!.inputs){
+      // Legacy checkpoint: trust its stored texts once, then slim it so the
+      // bulky copy does not stay in storage for the rest of this job.
+      inputs=previous!.inputs;
+      resume=true;
+      await slimCheckpoint(previous!);
+    }
+  }
+  if(resume){if(manual||state.job?.status==='failed'){previous!.recoveries=0;previous!.attempts=inputs.map((_,i)=>previous!.completed[i]?previous!.attempts?.[i]??0:0);}}
+  if(fits&&!resume&&previous?.completed.length){if((state.checkpointArchive?.length??0)>=3)throw Error('历史检查点保留容量已满，未丢弃原结果，也未请求模型。');state.checkpointArchive=[...(state.checkpointArchive??[]),await slimCheckpoint(structuredClone(previous))];}
+  if(fits&&!resume)state.checkpoint={planVersion:2,attempts:inputs.map(()=>0),recoveries:0,scope:structuredClone(scope),timelineId:data.t.id,throughNodeId:group.at(-1)!.nodeId,turns:group.map(x=>x.ref),inputPlan:await inputPlanHashes(inputs),completed:[]};
   const job:MemorySummaryJob={rounds:group.length,failedChunks:0,recoveries:0,read:data.read,chunks:inputs.length,completedChunks:resume?previous!.completed.filter(Boolean).length:0,...(claimedSourceFingerprint?{sourceFingerprint:claimedSourceFingerprint}:{}),id:crypto.randomUUID(),scope:structuredClone(scope),epoch:c.timelineEpoch??0,timelineId:data.t.id,snapshotHeadId:data.t.headNodeId!,throughNodeId:group.at(-1)?.nodeId??data.t.headNodeId!,status:fits?'running':'failed',startedAt:Date.now(),leaseUntil:Date.now()+summaryLimits.leaseMs,...(!fits?{...(!full?{diagnostic:{version:1 as const,stage:'input' as const,code:'input-budget' as const,inputRounds:group.length,pendingRounds:data.turns.length,inputTokenEstimate:attemptedTokens}}:{}),error:full?'capacity' as const:'input-too-large' as const,finishedAt:Date.now()}:{})};
   if(!manual&&fits){
    const previous=state.autoAttempt;
@@ -217,9 +245,10 @@ async function execute(scope:MemoryScope,manual:boolean,assertLease:()=>Promise<
      let recovered=false;
      await db.transaction('rw',tables(),async()=>{await assertSummarySource(job,manual);const c=await db.conversations.get(scope.conversationId);const state=structuredClone(c!.memorySummary!);const cp=state.checkpoint!;const tries=cp.attempts?.[index]??0;
       if((cp.recoveries??0)>=summaryLimits.maxRecoveries||tries>=2)return;
-      const parts=splitSummaryInput(input);if(!parts.length||cp.inputs.length+parts.length-1>summaryLimits.maxChunks)return;
-      cp.attempts??=cp.inputs.map(()=>0);cp.inputs.splice(index,1,...parts);if(index<cp.completed.length)cp.completed.splice(index,1,...parts.map(()=>null));cp.attempts.splice(index,1,...parts.map(()=>tries+1));cp.recoveries=(cp.recoveries??0)+1;delete cp.inflight;
-      state.job!.chunks=cp.inputs.length;state.job!.recoveries=cp.recoveries;job.chunks=cp.inputs.length;job.recoveries=cp.recoveries;claimed!.inputs=cp.inputs;await db.conversations.update(scope.conversationId,{memorySummary:state});recovered=true;
+      const parts=splitSummaryInput(input);if(!parts.length||claimed!.inputs.length+parts.length-1>summaryLimits.maxChunks)return;
+      cp.attempts??=claimed!.inputs.map(()=>0);if(index<cp.completed.length)cp.completed.splice(index,1,...parts.map(()=>null));cp.attempts.splice(index,1,...parts.map(()=>tries+1));cp.recoveries=(cp.recoveries??0)+1;delete cp.inflight;
+      cp.inputPlan=await inputPlanHashes([...claimed!.inputs.slice(0,index),...parts,...claimed!.inputs.slice(index+1)]);
+      state.job!.chunks=claimed!.inputs.length+parts.length-1;state.job!.recoveries=cp.recoveries;job.chunks=state.job!.chunks;job.recoveries=cp.recoveries;claimed!.inputs.splice(index,1,...parts);await db.conversations.update(scope.conversationId,{memorySummary:state});recovered=true;
      });
      if(recovered){index--;continue;}
     }
@@ -230,11 +259,10 @@ async function execute(scope:MemoryScope,manual:boolean,assertLease:()=>Promise<
    failure='format';try{
     // Keep only source-recoverable candidates; optional metadata is not a batch gate.
     const selected={accepted:batch.facts,rejected:batch.rejected};
-    const eventSummary=selected.accepted.map(f=>`【${labels[f.type]}】${f.content}`).join('\n');
     for(const f of selected.accepted)inputForFact.set(f,index);facts.push(...selected.accepted);stats.candidates+=batch.candidates;stats.accepted+=selected.accepted.length;
     stats.rejected+=batch.rejected.length;const reasons:Record<string,number>={};for(const r of batch.rejected){stats.reasons[r.reason]=(stats.reasons[r.reason]??0)+1;reasons[r.reason]=(reasons[r.reason]??0)+1;}
 
-    failure='stale-path';await db.transaction('rw',tables(),async()=>{await assertSummarySource(job,true);const latest=await db.conversations.get(scope.conversationId);const state=latest?.memorySummary;if(!state||state.job?.id!==job.id||!state.checkpoint||state.checkpoint.throughNodeId!==job.throughNodeId)throw Error('stale-path');const next=structuredClone(state);if(next.job){next.job.completedChunks=next.checkpoint!.completed.filter(Boolean).length+1;next.job.failedChunks=0;next.job.leaseUntil=Date.now()+summaryLimits.leaseMs;job.leaseUntil=next.job.leaseUntil;}delete next.checkpoint!.inflight;next.checkpoint!.completed[index]={facts:facts.slice(before),eventSummary,candidates:batch.candidates,accepted:selected.accepted.length,rejected:batch.rejected.length,reasons};if(memoryTokenCost(JSON.stringify({...latest,memorySummary:next}))>14*1024*1024){failure='capacity';throw Error('capacity');}await db.conversations.update(scope.conversationId,{memorySummary:next});});
+    failure='stale-path';await db.transaction('rw',tables(),async()=>{await assertSummarySource(job,true);const latest=await db.conversations.get(scope.conversationId);const state=latest?.memorySummary;if(!state||state.job?.id!==job.id||!state.checkpoint||state.checkpoint.throughNodeId!==job.throughNodeId)throw Error('stale-path');const next=structuredClone(state);if(next.job){next.job.completedChunks=next.checkpoint!.completed.filter(Boolean).length+1;next.job.failedChunks=0;next.job.leaseUntil=Date.now()+summaryLimits.leaseMs;job.leaseUntil=next.job.leaseUntil;}delete next.checkpoint!.inflight;next.checkpoint!.completed[index]={facts:facts.slice(before),candidates:batch.candidates,accepted:selected.accepted.length,rejected:batch.rejected.length,reasons};if(memoryTokenCost(JSON.stringify({...latest,memorySummary:next}))>14*1024*1024){failure='capacity';throw Error('capacity');}await db.conversations.update(scope.conversationId,{memorySummary:next});});
    }catch(e){if((e as Error).message==='empty')failure='empty';if(e instanceof SummaryFormatError)diagnostic={...e.diagnostic,receivedChars:raw.length,outputTokenLimit:Math.min(config.maxTokens,summaryLimits.outputTokens)};throw e;}
   }
   if(deferredError)throw deferredError;

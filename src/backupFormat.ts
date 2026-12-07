@@ -21,10 +21,22 @@ export const legacyBackupSchemas = {
 export const v6BackupSchemas = {...legacyBackupSchemas, timelines:"id,conversationId,parentTimelineId",pathNodes:"id,conversationId,[conversationId+parentNodeId+fingerprint]"} as const;
 export const v7BackupSchemas = {...v6BackupSchemas,...storySchemas} as const;
 export const backupSchemas = {...v7BackupSchemas,stickerMeta:'id,group,lastUsed',stickerImages:'id'} as const;
-export const schemasForVersion=(version:5|6|7|9)=>version===5?legacyBackupSchemas:version===6?v6BackupSchemas:version===7?v7BackupSchemas:backupSchemas;
+/** Portable v10: every chat body is stored once in chatBodies and the five body
+ * tables keep only SHA-256 references. Restores rehydrate through the same
+ * canonical-body middleware the live database uses. */
+export const backupSchemasV10 = {...backupSchemas,[bodyStore]:'id'} as const;
+export const schemasForVersion=(version:5|6|7|9|10)=>version===5?legacyBackupSchemas:version===6?v6BackupSchemas:version===7?v7BackupSchemas:version===10?backupSchemasV10:backupSchemas;
 export type BackupTable = keyof typeof backupSchemas;
+export type BackupTableV10 = keyof typeof backupSchemasV10;
 export const backupTables = Object.keys(backupSchemas) as BackupTable[];
-/** V8 adds only ephemeral summary leases. Archive payload stays persistent v7. */
+export const backupTablesV10 = Object.keys(backupSchemasV10) as BackupTableV10[];
+export const tablesForVersion=(version:5|6|7|9|10)=>version===10?backupTablesV10:Object.keys(schemasForVersion(version)) as BackupTable[];
+/** Rows in these tables carry chat bodies. In format v4 they are exported in
+ * their stored reference form (no re-inflated content); chatBodies holds each
+ * distinct body once. */
+export const bodyTables: readonly BackupTable[] = ['messages','messageVariants','messageRevisions','pathNodes','conversationSnapshots'];
+/** V8 adds only ephemeral summary leases. Archive payload stays persistent v7.
+ * Format v4 (schema 10) exports chat bodies once via chatBodies; v1–v3 stay readable. */
 export function supportedDataSchema(d:{verno:number;backendDB:()=>IDBDatabase}){const native=d.backendDB();const names=[...native.objectStoreNames].sort().join();return (d.verno===7&&native.version===70&&names===[...Object.keys(v7BackupSchemas)].sort().join())||(d.verno===8&&native.version===80&&names===[...Object.keys(v7BackupSchemas),'summaryLeases'].sort().join())||(d.verno===9&&native.version===90&&(names===[...backupTables].sort().join()||names===[...backupTables,'summaryLeases'].sort().join()))||(d.verno===10&&native.version===100&&(names===[...backupTables,bodyStore].sort().join()||names===[...backupTables,'summaryLeases',bodyStore].sort().join()));}
 export const backupLimits = {
   partBytes: 4 * 1024 * 1024,
@@ -309,20 +321,23 @@ export function decodeValue(input: any, depth = 0): any {
       throw new BackupError("未知记录编码版本。");
   }
 }
-export async function rowBytes(table: BackupTable, row: unknown) {
+export async function rowBytes(table: string, row: unknown) {
   return utf8(JSON.stringify([table, await encodeValue(row)]));
 }
 export interface BackupManifest {
   sourceOrigin?: string;
   format: "claudia-phone-backup";
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   codec: 1;
   backupId: string;
-  schemaVersion: 5 | 6 | 7 | 9;
-  nativeVersion: 50 | 60 | 70 | 90;
+  schemaVersion: 5 | 6 | 7 | 9 | 10;
+  nativeVersion: 50 | 60 | 70 | 90 | 100;
   createdAt: string;
   snapshotCompletedAt: string;
   coordination: string;
+  /** Tables the user explicitly excluded at export time. Their rows are not in
+   * the backup; restore keeps the phone's current rows for those tables. */
+  excludedTables?: BackupTable[];
   tables: Record<
     BackupTable,
     { schema: string; sourceCount: number; count: number; digest: string }

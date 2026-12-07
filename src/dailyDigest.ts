@@ -14,7 +14,7 @@ import {nodesForHead,timelineTables} from './timelines';
 import {visibleMessage} from './messageBubbles';
 import {requestReply} from './chatProvider';
 import type {MemoryScope} from './memoryTypes';
-export interface DailyDigestCheckpoint {scope:MemoryScope;startDay:string;endDay:string;sourceSignature:string;pieces:string[];completed:string[];merges?:Record<string,string>;updatedAt:number}
+export interface DailyDigestCheckpoint {scope:MemoryScope;startDay:string;endDay:string;sourceSignature:string;/** Legacy checkpoints only: full day text. Never written anymore. */pieces?:string[];completed:string[];merges?:Record<string,string>;updatedAt:number}
 export interface DailyDigest {id:string;scope:MemoryScope;startDay:string;endDay:string;text:string;createdAt:number;sourceMessageIds?:string[];sourceFingerprint?:string}
 async function digestReply(config:Parameters<typeof requestReply>[0],key:string,messages:Parameters<typeof requestReply>[2],guard?:()=>Promise<void>){
  const controller=new AbortController(),timer=armAutomationTimeout(controller,190000);let incomplete=false;if(guard)setAutomationPreflight(controller.signal,guard);
@@ -109,14 +109,16 @@ async function runDailyDigestLocked(scope:MemoryScope,manual=false,admitted:()=>
   const signature=await sourceHash(new TextDecoder().decode(bytes));
   await db.conversations.update(c.id,{dailyDigestAttempt:{token,scope:structuredClone(scope),startDay:start,endDay:end,tries,status:'running',startedAt:Date.now()}});
   const saved=(await db.conversations.get(c.id))?.dailyDigestCheckpoint;
-  const resume=saved&&saved.startDay===start&&saved.endDay===end&&memoryScopeKey(saved.scope)===memoryScopeKey(scope)&&saved.sourceSignature===signature&&JSON.stringify(saved.pieces)===JSON.stringify(pieces);
+  // The signature already hashes the rebuilt pieces, so it verifies them
+  // without storing the day's full text in the checkpoint.
+  const resume=saved&&saved.startDay===start&&saved.endDay===end&&memoryScopeKey(saved.scope)===memoryScopeKey(scope)&&saved.sourceSignature===signature;
   const completed=resume?saved.completed.slice():[];
-  if(resume&&saved.sourceSignature!==signature)await db.conversations.update(c.id,{dailyDigestCheckpoint:{...saved,sourceSignature:signature,updatedAt:Date.now()}});
   if(!resume){
    const current=(await db.conversations.get(c.id))!;
    const archives=current.dailyDigestCheckpointArchive??[];
    if(saved?.completed.some(Boolean)&&archives.length>=3)throw Error('旧自然日检查点归档已达保护上限，原文和成功片段均保留，未调用 API');
-   const update={dailyDigestCheckpointArchive:saved?.completed.some(Boolean)?[...archives,saved]:archives,dailyDigestCheckpoint:{scope:structuredClone(scope),startDay:start,endDay:end,sourceSignature:signature,pieces,completed:[],updatedAt:Date.now()}};
+   const slimSaved: import('./dailyDigest').DailyDigestCheckpoint | undefined = saved ? (({pieces: _omit, ...rest}) => rest)(saved) : undefined;
+   const update={dailyDigestCheckpointArchive:saved?.completed.some(Boolean)?[...archives,slimSaved!]:archives,dailyDigestCheckpoint:{scope:structuredClone(scope),startDay:start,endDay:end,sourceSignature:signature,completed:[],updatedAt:Date.now()}};
    if(memoryTokenCost(JSON.stringify({...current,...update}))>14*1024*1024)throw Error('自然日检查点达到容量保护，已有结果保留，未调用 API');
    await db.conversations.update(c.id,update);
   }
