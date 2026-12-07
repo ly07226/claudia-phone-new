@@ -14,6 +14,8 @@ import {rawHistoryRecall} from './rawHistoryRecall';
 import {characterLifeContext} from './characterLifeChat';
 import {realTimeContext} from './realTimeContext';
 import {assemblePromptPayload,type PromptSourceBlock} from './promptAssembler';
+import {selectWorldBooks} from './worldBookBinding';
+import {loadBindingConfig} from './worldBookBindingStorage';
 import {resolveChatPreset} from './chatPresets';
 import {registerRequestDiagnostics,type SourceInput} from './chatRequestDiagnostics';
 /** Recent raw history count, not a text/persona rejection threshold. */
@@ -47,8 +49,12 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
   if(images.length)imagesByMessage.set(m.id,images);
  }
  const allBooks=options.externalLore?[]:await db.lorebooks.toArray();
- const worldBooks=allBooks;
- const skippedBooks=allBooks.filter(b=>!b.enabled).map(b=>({lorebookId:b.id,reason:'book-disabled' as const}));
+ // Binding-based selection (Float): only the worldBookIds resolved for this
+ // character/app are injected; with no binding configured, legacy scope
+ // (global books + books of the conversation's world) applies instead.
+ const selection=options.externalLore?{selected:[] as typeof allBooks,skipped:[] as {lorebookId:string;reason:'book-disabled'|'out-of-scope'}[]}:selectWorldBooks(allBooks,{characterId:conversation.characterId,appId:'chat',mode:conversation.mode,worldId:conversation.worldId,bindings:loadBindingConfig(db.name)});
+ const worldBooks=selection.selected;
+ const skippedBooks=selection.skipped;
  const loreEntries=worldBooks.length?await db.loreEntries.where('lorebookId').anyOf(worldBooks.map(b=>b.id)).toArray():[];
  const theme=await db.themes.get('global');
  const identity=theme?.userIdentities?.[conversation.mode==='world'?`world:${conversation.worldId}`:'daily'];
@@ -80,6 +86,6 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
  recordLoreTrace(conversation,diagnostics,skippedBooks);
  const sources:SourceInput[]=sourceBlocks.filter(b=>!/worldInfo|WB:/i.test(b.marker??'')).map(b=>({source:/memory/i.test(b.marker??'')&&!/shortTermMemory/i.test(b.marker??'')?'memory':/History|shortTermMemory/i.test(b.marker??'')?'history':/calendarSchedule/i.test(b.marker??'')?'time':'persona',text:b.text,role:b.role,depth:b.depth}));
  for(const {entry:e,reason} of loreDecisions)if(reason==='injected'&&markerUsed(e))sources.push({source:'lore',text:e.content,role:['before-profile','after-profile'].includes(e.insertionPosition)?'system':e.role??'system',position:e.insertionPosition,depth:e.insertionDepth,scope:'global'});
- registerRequestDiagnostics(conversation.mode,messages,sources,{lore:diagnostics.map(d=>({trigger:d.triggerMode,outcome:d.outcome,completeness:d.completeness,reason:d.reason,scanned:d.scannedMessageCount,matchedUser:0,matchedAssistant:0,crossMessage:false})),skippedBooks:{disabled:skippedBooks.filter(b=>b.reason==='book-disabled').length,outOfScope:0},history:{available:path.length,included:history.length},memory:lastMemoryContextTrace(conversation.id)??undefined});
+ registerRequestDiagnostics(conversation.mode,messages,sources,{lore:diagnostics.map(d=>({trigger:d.triggerMode,outcome:d.outcome,completeness:d.completeness,reason:d.reason,scanned:d.scannedMessageCount,matchedUser:0,matchedAssistant:0,crossMessage:false})),skippedBooks:{disabled:skippedBooks.filter(b=>b.reason==='book-disabled').length,outOfScope:skippedBooks.filter(b=>b.reason==='out-of-scope').length},history:{available:path.length,included:history.length},memory:lastMemoryContextTrace(conversation.id)??undefined});
  return messages;
 }
