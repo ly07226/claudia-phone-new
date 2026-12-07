@@ -223,7 +223,10 @@ export type ImageGenerationSettings = {
 
 // --- Configuration Binding System ---
 
-// Content apps that can have per-character bindings.
+// Content apps used as prompt scope tags (preset prompts can be scoped to
+// an app; the label lookup in promptTags.ts reads this list). Worldbooks
+// are NOT bound per character or per app: they are universal (global books
+// + books of the current world, for every character).
 export type ContentAppId =
     | "chat" | "diary" | "music" | "reading"
     | "forum" | "cocreate" | "story" | "game" | "xiaohongshu" | "dwelling"
@@ -257,50 +260,6 @@ export const CONTENT_APP_LABELS: Record<ContentAppId, string> = {
     vn: "漫卷",
     adventure: "冒险",
     qq: "QQ",
-};
-
-// Binding slot — config selections for a given scope
-export type BindingSlot = {
-    apiConfigId?: string;
-    /** 生图方案 ID，格式为 openai:<presetId> 或 novelai:<presetId>。 */
-    imageConfigId?: string;
-    voiceConfigId?: string;
-    presetId?: string;
-    userIdentityId?: string;
-    worldBookIds?: string[];
-    regexIds?: string[];
-    /**
-     * Whether worldbooks inject for this scope. Undefined means "not set here,
-     * inherit from the layer below" (Float promptProfile.enableWorldBooks;
-     * default on when no layer sets it). Merged by the same layer order as
-     * worldBookIds: global -> app -> character -> character app override.
-     */
-    enableWorldBooks?: boolean;
-};
-
-// Character binding: character defaults + per-app overrides
-export type CharacterBinding = {
-    characterId: string;
-    defaults: BindingSlot;
-    appOverrides: Partial<Record<string, BindingSlot>>;
-};
-
-// Overall binding configuration
-export type BindingConfig = {
-    globalDefaults: BindingSlot;
-    /** App-level defaults shared by every character; character app overrides still win. */
-    appDefaults?: Partial<Record<string, BindingSlot>>;
-    characterBindings: CharacterBinding[];
-    /** Auxiliary API: used for memory summarization (global, not per-character) */
-    memorySummaryApiConfigId?: string;
-    /** Auxiliary API: used for embedding/vector recall (global, not per-character) */
-    embeddingApiConfigId?: string;
-    /** Auxiliary API: used by the mascot assistant (global, not per-character) */
-    mascotApiConfigId?: string;
-    /** Auxiliary API: used by the QA workshop agent (global, not per-character) */
-    qaApiConfigId?: string;
-    /** Auxiliary API: used to translate reasoning/chain-of-thought text (global, not per-character) */
-    reasoningTranslateApiConfigId?: string;
 };
 
 // --- Chat Toolbox ---

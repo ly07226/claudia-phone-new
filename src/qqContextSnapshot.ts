@@ -6,8 +6,7 @@ import {activeMessages} from './messagePath';
 import {getMemoryScope,memoryContextSnapshot} from './memoryStore';
 import {summaryVerifier} from './summarySourceFingerprint';
 import {buildUserPersonaText} from './promptAssembler';
-import {selectWorldBooks} from './worldBookBinding';
-import {loadBindingConfig} from './worldBookBindingStorage';
+import {selectWorldBooks} from './worldBookScope';
 import type {UserIdentity} from './userIdentity';
 import {validContext,validContextData,type QqContextData,type QqMemoryDocument} from '../supabase/functions/_shared/qqContext.mjs';
 
@@ -71,11 +70,10 @@ export async function buildQqSnapshot(conversationId:string){
   return e.kind!=='core'||i<4||(i+1)%5!==0||ordered.slice(i-4,i+1).every(r=>valid.has(r.id));
  }).map(e=>({id:'memory:'+e.id,kind:e.kind,content:e.content,type:e.type,source:e.source,updatedAt:e.updatedAt,sourceReceiptId:e.sourceReceiptId}));
  for(const receipt of memory.shortReceipts)if(valid.has(receipt.id)&&receipt.shortSummary?.trim())documents.push({id:'summary:'+receipt.id,kind:'summary',content:receipt.shortSummary,source:'auto',updatedAt:receipt.createdAt,sourceReceiptId:receipt.id});
- // Same binding-based selection as chat (Float): the books resolved for this
- // character in the QQ app. With no binding configured, the legacy scope
- // rule (global books) applies, exactly as before.
+ // Universal selection, same as chat: QQ is a Daily conversation, so only
+ // global books are in scope — no per-character or per-app binding.
  const allBooks=await db.lorebooks.toArray();
- const {selected:boundBooks}=selectWorldBooks(allBooks,{characterId:c.characterId,appId:'qq',mode:'daily',bindings:loadBindingConfig(db.name)});
+ const {selected:boundBooks}=selectWorldBooks(allBooks,{mode:'daily'});
  for(const book of boundBooks)for(const raw of await db.loreEntries.where('lorebookId').equals(book.id).toArray()){
   if(!raw.enabled)continue;
   const entry=normalizeEntry(raw);
