@@ -71,6 +71,12 @@ export interface AssemblerInput {
     longTermMemories?: string;
     coreMemories?: string;
     worldBookActivationContext?: string;  // override history-based keyword activation context
+    /** Explicit opt-in for the Claudia-only world-book fallback (preset
+     *  `worldBookFallback`). Default false = Float behavior: when the preset
+     *  omits/disables the worldInfo markers — or no preset is active at all —
+     *  activated world-book entries are NOT injected past the preset switch.
+     *  Only when true does the assembler inject them as a fallback. */
+    enableWorldBookFallback?: boolean;
     //      // true = skip keyword matching, activate all non-disabled entries
     recentBlocks?: RecentBlock[];          // per-feature recent data blocks; last block wraps history
     // Native history uses the existing Message timeline; no parallel recent-item model.
@@ -678,9 +684,13 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if (lastStaticBlock) lastStaticBlock.cacheBreakpoint = true;
         if (lastContextBlock) lastContextBlock.cacheBreakpoint = true;
 
-        // Activated lore entries must not silently disappear when a preset disables or omits a world-info marker.
+        // WB fallback is an explicit opt-in (preset `worldBookFallback`, default
+        // off = Float behavior): only when the preset author turns it on do
+        // activated lore entries get injected despite a disabled/omitted
+        // world-info marker. Otherwise the preset switch is final — a marker
+        // the preset omits or disables means its entries stay out.
         // Preserve marker placement when available; only provide the missing category as a fallback.
-        for (const [identifier, entries] of [
+        if (input.enableWorldBookFallback === true) for (const [identifier, entries] of [
             ['worldInfoBefore', wbBeforeEntries],
             ['worldInfoAfter', wbAfterEntries],
         ] as const) {
@@ -718,8 +728,11 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
 
     }
 
-    // Without a preset, activated lore entries must still be injected once.
-    if (!preset && activatedWBEntries.length) {
+    // Without a preset, activated lore entries are NOT injected by default:
+    // preset === null only happens when the user explicitly turned presets off
+    // ("关闭预设（仅聊天历史）"), so the preset switch is final here too.
+    // Only the explicit world-book fallback opt-in keeps the old behaviour.
+    if (!preset && input.enableWorldBookFallback === true && activatedWBEntries.length) {
         const engine = new MacroEngine(character.name, resolvedUserName, input.loadCharacters ?? (() => [character]));
         applyTimeContextToMacroEngine(engine, promptTimeContext);
         for (const entry of activatedWBEntries) {

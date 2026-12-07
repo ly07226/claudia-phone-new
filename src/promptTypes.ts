@@ -65,6 +65,12 @@ export type PresetConfig = SettingItemMeta & {
     story_summary_tag?: string;
     prompt_order?: PromptOrderEntry[];
     prompts: Prompt[];
+    /** Explicit opt-in for the Claudia-only world-book fallback: when true,
+     *  activated world-book entries are still injected when the preset omits
+     *  or disables the worldInfo markers (and when no preset is active).
+     *  Default false / unset = Float behavior: preset switches are final,
+     *  nothing is injected past them. */
+    worldBookFallback?: boolean;
 };
 
 // --- Regex ---
