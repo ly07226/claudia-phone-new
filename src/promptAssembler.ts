@@ -336,12 +336,12 @@ function getMarkerContent(
             return userPersonaText;
         case "worldInfoBefore": {
             if (wbBeforeEntries.length === 0) return null;
-            const sorted = [...wbBeforeEntries].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+            const sorted = [...wbBeforeEntries].sort(compareWorldBookEntries);
             return sorted.map(e => regexGroups ? applyWorldInfoRegex(e.content, regexGroups, regexCtx) : e.content).join("\n\n");
         }
         case "worldInfoAfter": {
             if (wbAfterEntries.length === 0) return null;
-            const sorted = [...wbAfterEntries].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+            const sorted = [...wbAfterEntries].sort(compareWorldBookEntries);
             return sorted.map(e => regexGroups ? applyWorldInfoRegex(e.content, regexGroups, regexCtx) : e.content).join("\n\n");
         }
         case "calendarSchedule":
@@ -375,6 +375,15 @@ function formatChatTimestamp(at:number,options?:PromptTimestampOptions){return f
 function worldBookInsertionOrder(entry:WorldBookEntry):number {
     const value=entry.rawMetadata?.insertion_order;
     return typeof value==='number'&&Number.isFinite(value)?value:50;
+}
+/** 世界书同位置条目排序（Float 规则）：insertion_order 升序。
+ *  没有 insertion_order 的条目（本机新建/旧数据）用 priority 降序兜底，
+ *  再按创建时间、id，保证与旧行为一致且确定。 */
+function compareWorldBookEntries(a:WorldBookEntry,b:WorldBookEntry):number{
+    return worldBookInsertionOrder(a)-worldBookInsertionOrder(b)
+        || b.priority-a.priority
+        || a.createdAt-b.createdAt
+        || String(a.id).localeCompare(String(b.id));
 }
 function isWBBeforePosition(entry:WorldBookEntry){return entry.insertionPosition==='before-profile';}
 function isWBAtDepthPosition(entry:WorldBookEntry){return ['at-depth','before-conversation','after-conversation'].includes(entry.insertionPosition);}
@@ -417,6 +426,9 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if(reason==='injected')activatedWBEntries.push(entry);
       }
     }
+    // 注入顺序统一按 insertion_order 升序（见 compareWorldBookEntries）：
+    // marker/fallback 会再排一次，这里保证 at-depth 与无预设路径的并列顺序一致。
+    activatedWBEntries.sort(compareWorldBookEntries);
 
     // {{state}} is the explicit state update input; keep it separate from chat history/short-term memory.
     const latestStateValues = input.initialStateValues;
@@ -674,7 +686,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         ] as const) {
             if (!entries.length) continue;
             if (injectedWorldMarkers.has(identifier)) continue;
-            const content = [...entries].sort((a,b)=>(b.priority??0)-(a.priority??0))
+            const content = [...entries].sort(compareWorldBookEntries)
                 .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
                 .filter(Boolean).join('\n\n');
             if (content) {
@@ -721,8 +733,8 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                     :entry.insertionPosition==='before-conversation'?history.length
                     :atDepth?(entry.insertionDepth??4):resolveBeforeHistoryDepth(history.length),
                 order:atDepth?worldBookInsertionOrder(entry)
-                    :entry.insertionPosition==='before-profile' ? -(entry.priority??0)-100000
-                    :-(entry.priority??0),
+                    :entry.insertionPosition==='before-profile' ? worldBookInsertionOrder(entry)-100000
+                    :worldBookInsertionOrder(entry),
                 marker:`WB: ${entry.primaryKeys.join(',')}`,
             });
         }

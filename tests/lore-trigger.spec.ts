@@ -40,6 +40,17 @@ test("新旧Native与ST导入、导出往返保留模式；失败不写入",asyn
  });expect(r).toEqual({round:{mode:"history",scan:false},old:{mode:"history",scan:true},st:{mode:"history",scan:true},instant:"instant",failed:true,before:0,after:0});
 });
 
+test("外部导入的 insertion_order 不再写入 priority，保留在 rawMetadata 供排序",async({page})=>{
+ await ready(page);
+ const r=await page.evaluate(async()=>{
+  const {parseLorebook}=await import("/src/loreImport.ts");
+  const st=parseLorebook(JSON.stringify({entries:{0:{uid:0,key:["key"],content:"value",constant:true,insertion_order:10}}})).entries[0];
+  const ordered=parseLorebook(JSON.stringify({entries:{0:{uid:0,key:["key"],content:"value",constant:true,order:500,insertion_order:10}}})).entries[0];
+  return {st:{priority:st.priority,insertionOrder:(st.rawMetadata as any)?.insertion_order},ordered:{priority:ordered.priority,insertionOrder:(ordered.rawMetadata as any)?.insertion_order}};
+ });
+ expect(r).toEqual({st:{priority:100,insertionOrder:10},ordered:{priority:500,insertionOrder:10}});
+});
+
 test("真实上下文、正则来源、停用及角色/世界隔离，历史记录不变",async({page})=>{
  await ready(page);const r=await page.evaluate(async()=>{
   const {db}=await import("/src/store.ts");const {getConversation}=await import("/src/chatService.ts");const {buildContext}=await import("/src/chatContext.ts");const {lastLoreTrace}=await import("/src/loreDiagnostics.ts");const {newBook,newEntry}=await import("/src/loreTypes.ts");

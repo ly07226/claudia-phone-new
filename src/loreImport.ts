@@ -224,7 +224,9 @@ export function parseLorebook(
           selective: r.selective === true,
           selectiveLogic: (r.selectiveLogic ??
             0) as LoreEntry["selectiveLogic"],
-          priority: (r.order ?? r.insertion_order ?? 100) as number,
+          // insertion_order 不再映射进 priority：它是 Float 的注入顺序，保留在
+          // rawMetadata 里供排序读取；priority 只取外部 order 字段或默认值 100。
+          priority: (r.order ?? 100) as number,
           caseSensitive: r.caseSensitive === true,
           rawMetadata: r,
         };
