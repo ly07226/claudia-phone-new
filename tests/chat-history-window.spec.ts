@@ -31,7 +31,12 @@ for(const count of [100,1000,5000,10000])test(`历史旧引用、复杂CSS、编
 });
 
 test('历史窗口前方删除不跳动，新增回复版本不漏刷新；跨事务修改不能复用完整性证明',async({page})=>{
- const id=await seedPerformance(page,1000);await page.getByRole('button',{name:'聊天',exact:true}).click();await page.locator('.chat-list-row').filter({hasText:'性能角色'}).click();const history=page.locator('.chat-history');await history.evaluate(el=>{el.scrollTop=el.scrollHeight-el.clientHeight-200;});await page.waitForTimeout(80);
+ const id=await seedPerformance(page,1000);await page.getByRole('button',{name:'聊天',exact:true}).click();await page.locator('.chat-list-row').filter({hasText:'性能角色'}).click();
+ // Opening now paints the shell first and loads history after a paint
+ // yield, so wait for the first page like the other tests in this file do
+ // before scrolling and reading anchor rows.
+ await expect(page.locator('.chat-bubble').last()).toHaveAttribute('data-message-id','m999');
+ const history=page.locator('.chat-history');await history.evaluate(el=>{el.scrollTop=el.scrollHeight-el.clientHeight-200;});await page.waitForTimeout(80);
  const anchor=await history.evaluate(el=>{const top=el.getBoundingClientRect().top;const row=Array.from(el.querySelectorAll('.chat-message-row')).find(r=>r.getBoundingClientRect().bottom>top)!;return {id:row.querySelector<HTMLElement>('[data-message-id]')!.dataset.messageId!,top:row.getBoundingClientRect().top-top};});
  await page.evaluate(async id=>{const {db}=await import('/src/store.ts');const {activeMessages}=await import('/src/messagePath.ts');const {messageBubbles}=await import('/src/messageBubbles.ts');const m=(await activeMessages(id))[0],c=(await db.conversations.get(id))!;await(await import('/src/messageOperations.ts')).deleteBubble(id,m.id,messageBubbles(m)[0],{timelineId:c.activeTimelineId,epoch:c.timelineEpoch??0},{content:m.content});},id);
  await expect.poll(()=>history.evaluate((el,a)=>{const row=Array.from(el.querySelectorAll('.chat-message-row')).find(r=>r.querySelector<HTMLElement>('[data-message-id]')?.dataset.messageId===a.id);return row?Math.abs(row.getBoundingClientRect().top-el.getBoundingClientRect().top-a.top):999;},anchor)).toBeLessThan(2);
