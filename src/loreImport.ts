@@ -33,8 +33,6 @@ export function validateLore(book: Lorebook, entries: LoreEntry[]) {
     book.description.length > 10000
   )
     throw Error("世界书名称必填且不超过 120 字符；描述最多 10000 字符。");
-  if (!integer(book.scanDepth, 1, 30) || !integer(book.charBudget, 100, 8000))
-    throw Error("扫描深度为 1–30，字符预算为 100–8000。");
   if (entries.length > loreLimits.entries)
     throw Error("单本世界书最多 3000 条。");
   let total = 0;
@@ -226,14 +224,17 @@ export function parseLorebook(
           selective: r.selective === true,
           selectiveLogic: (r.selectiveLogic ??
             0) as LoreEntry["selectiveLogic"],
-          priority: (r.order ?? r.insertion_order ?? 100) as number,
+          // insertion_order 不再映射进 priority：它是 Float 的注入顺序，保留在
+          // rawMetadata 里供排序读取；priority 只取外部 order 字段或默认值 100。
+          priority: (r.order ?? 100) as number,
           caseSensitive: r.caseSensitive === true,
           rawMetadata: r,
         };
         if (
           r.position === undefined ||
           r.position === 1 ||
-          r.position === "after_char"
+          [2, 3, 5, 6, 7].includes(r.position as number) ||
+          ["after_char", "before_an", "after_an", "before_em", "after_em"].includes(r.position as string)
         )
           e.insertionPosition = "after-profile";
         else if (r.position === 0 || r.position === "before_char")
@@ -247,7 +248,7 @@ export function parseLorebook(
         if (r.scanDepth !== undefined && r.scanDepth !== null)
           e.scanDepth = r.scanDepth as number;
         if (e.insertionPosition === "at-depth")
-          e.insertionDepth = (r.depth ?? r.insertionDepth ?? 0) as number;
+          e.insertionDepth = (r.depth ?? r.insertionDepth ?? 4) as number;
         e.role =
           r.role === undefined
             ? "system"

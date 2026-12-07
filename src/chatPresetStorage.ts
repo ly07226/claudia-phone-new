@@ -256,6 +256,7 @@ export function parsePresetFromJson(text: string, fallbackName: string = "导入
         if (typeof obj.scenario_format === "string") preset.scenario_format = obj.scenario_format;
         if (typeof obj.personality_format === "string") preset.personality_format = obj.personality_format;
         if (typeof obj.story_summary_tag === "string") preset.story_summary_tag = obj.story_summary_tag;
+        if (typeof obj.worldBookFallback === "boolean") preset.worldBookFallback = obj.worldBookFallback;
 
         // Parse prompts if array
         if (Array.isArray(obj.prompts)) {

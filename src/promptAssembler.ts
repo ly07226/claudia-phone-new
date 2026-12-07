@@ -71,6 +71,12 @@ export interface AssemblerInput {
     longTermMemories?: string;
     coreMemories?: string;
     worldBookActivationContext?: string;  // override history-based keyword activation context
+    /** Explicit opt-in for the Claudia-only world-book fallback (preset
+     *  `worldBookFallback`). Default false = Float behavior: when the preset
+     *  omits/disables the worldInfo markers — or no preset is active at all —
+     *  activated world-book entries are NOT injected past the preset switch.
+     *  Only when true does the assembler inject them as a fallback. */
+    enableWorldBookFallback?: boolean;
     //      // true = skip keyword matching, activate all non-disabled entries
     recentBlocks?: RecentBlock[];          // per-feature recent data blocks; last block wraps history
     // Native history uses the existing Message timeline; no parallel recent-item model.
@@ -336,12 +342,12 @@ function getMarkerContent(
             return userPersonaText;
         case "worldInfoBefore": {
             if (wbBeforeEntries.length === 0) return null;
-            const sorted = [...wbBeforeEntries].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+            const sorted = [...wbBeforeEntries].sort(compareWorldBookEntries);
             return sorted.map(e => regexGroups ? applyWorldInfoRegex(e.content, regexGroups, regexCtx) : e.content).join("\n\n");
         }
         case "worldInfoAfter": {
             if (wbAfterEntries.length === 0) return null;
-            const sorted = [...wbAfterEntries].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+            const sorted = [...wbAfterEntries].sort(compareWorldBookEntries);
             return sorted.map(e => regexGroups ? applyWorldInfoRegex(e.content, regexGroups, regexCtx) : e.content).join("\n\n");
         }
         case "calendarSchedule":
@@ -372,6 +378,19 @@ function getMarkerContent(
 function resolveBeforeHistoryDepth(historyLength:number, chronologicalItemLength?:number){return Math.max(996,historyLength+2,(chronologicalItemLength??0)+2);}
 function formatStateValuesForPrompt(values:StateValue[]|null|undefined){return values?.length?values.map(v=>`[${v.name}:${v.value}]`).join(''):'无（首次对话）';}
 function formatChatTimestamp(at:number,options?:PromptTimestampOptions){return formatPromptTimestamp(at,options);}
+function worldBookInsertionOrder(entry:WorldBookEntry):number {
+    const value=entry.rawMetadata?.insertion_order;
+    return typeof value==='number'&&Number.isFinite(value)?value:50;
+}
+/** 世界书同位置条目排序（Float 规则）：insertion_order 升序。
+ *  没有 insertion_order 的条目（本机新建/旧数据）用 priority 降序兜底，
+ *  再按创建时间、id，保证与旧行为一致且确定。 */
+function compareWorldBookEntries(a:WorldBookEntry,b:WorldBookEntry):number{
+    return worldBookInsertionOrder(a)-worldBookInsertionOrder(b)
+        || b.priority-a.priority
+        || a.createdAt-b.createdAt
+        || String(a.id).localeCompare(String(b.id));
+}
 function isWBBeforePosition(entry:WorldBookEntry){return entry.insertionPosition==='before-profile';}
 function isWBAtDepthPosition(entry:WorldBookEntry){return ['at-depth','before-conversation','after-conversation'].includes(entry.insertionPosition);}
 
@@ -413,6 +432,9 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if(reason==='injected')activatedWBEntries.push(entry);
       }
     }
+    // 注入顺序统一按 insertion_order 升序（见 compareWorldBookEntries）：
+    // marker/fallback 会再排一次，这里保证 at-depth 与无预设路径的并列顺序一致。
+    activatedWBEntries.sort(compareWorldBookEntries);
 
     // {{state}} is the explicit state update input; keep it separate from chat history/short-term memory.
     const latestStateValues = input.initialStateValues;
@@ -511,6 +533,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         const wbAfterEntries = activatedWBEntries.filter(e => !isWBBeforePosition(e) && !isWBAtDepthPosition(e));
         const wbAtDepthEntries = activatedWBEntries.filter(e => isWBAtDepthPosition(e));
 
+        const injectedWorldMarkers = new Set<string>();
         let orderIdx = 0;
         let afterChatHistory = false;
         let afterOrderIdx = 0;
@@ -545,6 +568,9 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
             }
 
             if (p.marker) {
+                // A preset can repeat a world-info marker; each activated entry must appear once.
+                if ((p.identifier === 'worldInfoBefore' || p.identifier === 'worldInfoAfter')
+                    && injectedWorldMarkers.has(p.identifier)) continue;
 
                 let markerContent = getMarkerContent(
                     p.identifier, character, userPersonaText,
@@ -562,6 +588,7 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                     markerContent = engine.expand(markerContent);
                     markerContent = postProcessTrim(markerContent).trim();
                     if (markerContent) {
+                        if (p.identifier === 'worldInfoBefore' || p.identifier === 'worldInfoAfter') injectedWorldMarkers.add(p.identifier);
                         const xmlText = wrapXml(toXmlTag(p.identifier), markerContent);
                         if (afterChatHistory) {
                             blocks.push({
@@ -657,6 +684,33 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
         if (lastStaticBlock) lastStaticBlock.cacheBreakpoint = true;
         if (lastContextBlock) lastContextBlock.cacheBreakpoint = true;
 
+        // WB fallback is an explicit opt-in (preset `worldBookFallback`, default
+        // off = Float behavior): only when the preset author turns it on do
+        // activated lore entries get injected despite a disabled/omitted
+        // world-info marker. Otherwise the preset switch is final — a marker
+        // the preset omits or disables means its entries stay out.
+        // Preserve marker placement when available; only provide the missing category as a fallback.
+        if (input.enableWorldBookFallback === true) for (const [identifier, entries] of [
+            ['worldInfoBefore', wbBeforeEntries],
+            ['worldInfoAfter', wbAfterEntries],
+        ] as const) {
+            if (!entries.length) continue;
+            if (injectedWorldMarkers.has(identifier)) continue;
+            const content = [...entries].sort(compareWorldBookEntries)
+                .map(entry => postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim())
+                .filter(Boolean).join('\n\n');
+            if (content) {
+                // Place fallback on the correct side of the actual character description,
+                // rather than appending both world-info categories at the end of the prefix.
+                const charBlock = blocks.find(block => block.marker === 'charDescription');
+                const charDepth = charBlock?.depth ?? beforeHistoryDepth;
+                const charOrder = charBlock?.order ?? orderIdx++;
+                const before = identifier === 'worldInfoBefore';
+                blocks.push({text:content,role:'system',depth:charDepth,
+                    order:charOrder + (before ? -0.5 : 0.5),marker:`WB fallback: ${identifier}`});
+            }
+        }
+
         // World book at-depth entries (position=4) — injected at specific chat depth
         wbAtDepthEntries.forEach(entry => {
             let content = engine.expand(entry.content);
@@ -667,11 +721,36 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 text: content,
                 role: entry.role??"system",
                 depth: entry.insertionPosition==='before-conversation'?history.length:entry.insertionPosition==='after-conversation'?0:(entry.insertionDepth??4),
-                order: -(entry.priority ?? 0),
+                order: worldBookInsertionOrder(entry),
                 marker: `WB: ${entry.primaryKeys.join(",")}`,
             });
         });
 
+    }
+
+    // Without a preset, activated lore entries are NOT injected by default:
+    // preset === null only happens when the user explicitly turned presets off
+    // ("关闭预设（仅聊天历史）"), so the preset switch is final here too.
+    // Only the explicit world-book fallback opt-in keeps the old behaviour.
+    if (!preset && input.enableWorldBookFallback === true && activatedWBEntries.length) {
+        const engine = new MacroEngine(character.name, resolvedUserName, input.loadCharacters ?? (() => [character]));
+        applyTimeContextToMacroEngine(engine, promptTimeContext);
+        for (const entry of activatedWBEntries) {
+            const content = postProcessTrim(engine.expand(applyWorldInfoRegex(entry.content, regexes, {macroEngine:engine,activeTags}))).trim();
+            if (!content) continue;
+            const atDepth = isWBAtDepthPosition(entry);
+            blocks.push({
+                text:content,
+                role:atDepth ? (entry.role??'system') : 'system',
+                depth:entry.insertionPosition==='after-conversation'?0
+                    :entry.insertionPosition==='before-conversation'?history.length
+                    :atDepth?(entry.insertionDepth??4):resolveBeforeHistoryDepth(history.length),
+                order:atDepth?worldBookInsertionOrder(entry)
+                    :entry.insertionPosition==='before-profile' ? worldBookInsertionOrder(entry)-100000
+                    :worldBookInsertionOrder(entry),
+                marker:`WB: ${entry.primaryKeys.join(',')}`,
+            });
+        }
     }
 
     // --- CHAT HISTORY / SHORT-TERM MEMORY ---

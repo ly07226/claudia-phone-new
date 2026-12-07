@@ -65,6 +65,12 @@ export type PresetConfig = SettingItemMeta & {
     story_summary_tag?: string;
     prompt_order?: PromptOrderEntry[];
     prompts: Prompt[];
+    /** Explicit opt-in for the Claudia-only world-book fallback: when true,
+     *  activated world-book entries are still injected when the preset omits
+     *  or disables the worldInfo markers (and when no preset is active).
+     *  Default false / unset = Float behavior: preset switches are final,
+     *  nothing is injected past them. */
+    worldBookFallback?: boolean;
 };
 
 // --- Regex ---
@@ -262,6 +268,13 @@ export type BindingSlot = {
     userIdentityId?: string;
     worldBookIds?: string[];
     regexIds?: string[];
+    /**
+     * Whether worldbooks inject for this scope. Undefined means "not set here,
+     * inherit from the layer below" (Float promptProfile.enableWorldBooks;
+     * default on when no layer sets it). Merged by the same layer order as
+     * worldBookIds: global -> app -> character -> character app override.
+     */
+    enableWorldBooks?: boolean;
 };
 
 // Character binding: character defaults + per-app overrides
