@@ -5,8 +5,14 @@ import { ChevronLeft, Download, FileCheck, ShieldCheck } from "lucide-react";
 import { usePhone } from "./store";
 import { LegacyBackups } from "./LegacyBackups";
 import { createZipBackup, inspectBackupZip, openStreamingBackupZip, validateBackupZipIdentity } from "./backupZip";
-import { readBackup, type BackupProgress, type IntegrityReport } from "./backupService";
-import { checkAbort, publicBackupError, withBackupPhase, type BackupPhase } from "./backupFormat";
+import { auditBackupDataSize, readBackup, type BackupProgress, type IntegrityReport } from "./backupService";
+import { checkAbort, publicBackupError, withBackupPhase, type BackupPhase, type BackupTable } from "./backupFormat";
+const formatMiB=(bytes:number)=>`${(bytes/1048576).toFixed(1)} MiB`;
+const auditWarnBytes=100*1024*1024;
+const excludableTables: {table: BackupTable; label: string}[] = [
+  {table:'stickerMeta', label:'表情包分组与描述'},
+  {table:'stickerImages', label:'表情包图片'},
+];
 export function DataBackups() {
   const s=usePhone();
   const navigation=usePhonePageNavigation();
@@ -15,6 +21,8 @@ export function DataBackups() {
   const [busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState(''),[warning,setWarning]=useState('');
   const [output,setOutput]=useState<{file:File;url:string}|null>(null),[selected,setSelected]=useState<File|null>(null),[locked,setLocked]=useState(false),[archiveVersion,setArchiveVersion]=useState<number|undefined>();
   const [report,setReport]=useState<IntegrityReport|null>(null);
+  const [audit,setAudit]=useState<{totalBytes:number;tables:{table:string;records:number;bytes:number}[]}|null>(null);
+  const [excluded,setExcluded]=useState<BackupTable[]>([]);
   const control=useRef<AbortController|null>(null),task=useRef<Promise<void>>(Promise.resolve()),mounted=useRef(true),url=useRef('');
   const innerPassword=useRef<string>(''),verifiedFiles=useRef<File[]>([]),input=useRef<HTMLInputElement>(null);
   useEffect(()=>{
@@ -30,7 +38,10 @@ export function DataBackups() {
   const updateProgress=(p:BackupProgress)=>{if(mounted.current)setProgress(`${p.phase} · ${p.records}条 · ${(p.bytes/1048576).toFixed(1)}MiB，请保持前台…`);};
   function exportData(){
     if(!confirm('请先关闭其他 Claudia Phone 标签页及主屏幕应用，只保留当前页面。是否已完成？'))return;
-    run('export-read',async signal=>{resetOutput();setSelected(null);await clearIncoming();usePhone.getState().set({assets:[]});const file=await createZipBackup({closedOtherClients:true,includeCredentials:true,credentialConsent:true,signal,onProgress:updateProgress,onWarning:message=>{if(mounted.current)setWarning(message);}});checkAbort(signal);if(!mounted.current)return;let address:string;try{address=URL.createObjectURL(file);}catch(e){throw withBackupPhase(e,'download');}url.current=address;setOutput({file,url:address});setProgress('备份文件已生成，尚未确认保存。请保存到“文件”，再重新选择该 ZIP 验证。');});
+    run('export-read',async signal=>{resetOutput();setSelected(null);await clearIncoming();usePhone.getState().set({assets:[]});const file=await createZipBackup({closedOtherClients:true,includeCredentials:true,credentialConsent:true,signal,onProgress:updateProgress,excludeTables:excluded,onWarning:message=>{if(mounted.current)setWarning(message);}});checkAbort(signal);if(!mounted.current)return;let address:string;try{address=URL.createObjectURL(file);}catch(e){throw withBackupPhase(e,'download');}url.current=address;setOutput({file,url:address});setProgress('备份文件已生成，尚未确认保存。请保存到“文件”，再重新选择该 ZIP 验证。');});
+  }
+  function inspectSizes(){
+    run('export-read',async signal=>{const result=await auditBackupDataSize(undefined,signal,4);checkAbort(signal);if(!mounted.current)return;setAudit(result);setProgress(result.totalBytes>auditWarnBytes?`备份内容约 ${formatMiB(result.totalBytes)}，超过 100 MiB：导出和恢复会比较慢，可先清理图片或在下方排除表情包库。`:`备份内容约 ${formatMiB(result.totalBytes)}（新格式去重后）。`);});
   }
   async function saveFile(){if(!output)return;try{
     if(navigator.canShare?.({files:[output.file]})){await navigator.share({files:[output.file],title:'Claudia Phone 备份'});setProgress('已交给系统处理。请确认保存到“文件”；分享完成不等于备份已验证。');}
@@ -63,6 +74,9 @@ export function DataBackups() {
     <div className="page-title"><h1>数据备份与恢复</h1><p>一份文件，妥善保存你的 Claudia Phone。</p></div>
     <section className="card form" aria-label="导出备份设置">
       <p className="hint">直接导出单个 ZIP，无需设置密码。包含聊天、角色、世界、图片、API 配置及 API Key。ZIP 不设密码，任何获得文件的人都能读取其中的聊天和密钥，请勿分享或上传至不可信位置。</p>
+      <button className="text-button" disabled={busy} onClick={inspectSizes}>查看备份大小明细</button>
+      {audit&&<div role="status"><p>备份内容约 {formatMiB(audit.totalBytes)}（新格式，聊天正文只存一份）：</p><ul>{audit.tables.filter(t=>t.bytes>0).map(t=><li key={t.table}>{t.table}：{t.records} 条 · {formatMiB(t.bytes)}</li>)}</ul></div>}
+      <fieldset><legend>导出时排除（恢复后保留本机内容）</legend>{excludableTables.map(({table,label})=><label key={table}><input type="checkbox" disabled={busy} checked={excluded.includes(table)} onChange={e=>setExcluded(e.target.checked?[...excluded,table]:excluded.filter(t=>t!==table))}/>{label}</label>)}</fieldset>
       <button className="primary" disabled={busy} onClick={()=>output?void saveFile():exportData()}><Download size={18}/>{busy?'正在处理…':output?'保存或分享备份':'导出备份'}</button>
       {output&&<><p className="backup-filename">{output.file.name} · {(output.file.size/1048576).toFixed(1)} MiB</p><a className="text-button backup-download" href={output.url} download={output.file.name}>直接下载 ZIP</a><button className="text-button" disabled={busy} onClick={exportData}>重新生成备份</button></>}
     </section>

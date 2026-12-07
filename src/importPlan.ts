@@ -19,7 +19,7 @@ export const defaultImportOptions:ImportOptions={mode:'overwrite',apiReplace:fal
 export const storyTables:BackupTable[]=['worlds','characters','worldProfiles','conversations','messages','messageVariants','messageRevisions','conversationSnapshots','timelines','pathNodes','lorebooks','loreEntries','storySessions','storyNodes'];
 const ownedTables:BackupTable[]=['messages','messageVariants','messageRevisions','conversationSnapshots','timelines','pathNodes'];
 export interface DataCounts {characters:number;conversations:number;messages:number;worlds:number;lorebooks:number;identities:number;apiConfigs:number;timelines:number;assets:number}
-export interface ImportPreview {formatVersion:number;schemaVersion:number;createdAt:string;credentials:IntegrityReport['credentials'];incoming:DataCounts;current:DataCounts;result:DataCounts;added:DataCounts;duplicates:number;conflicts:number;changed:number;bytes:number;warnings:string[];options:ImportOptions;manifestDigest:string;credentialChanges:{added:number;replaced:number;removed:number;kept:number;names:string[]}}
+export interface ImportPreview {formatVersion:number;schemaVersion:number;createdAt:string;credentials:IntegrityReport['credentials'];incoming:DataCounts;current:DataCounts;result:DataCounts;added:DataCounts;duplicates:number;conflicts:number;changed:number;bytes:number;warnings:string[];options:ImportOptions;manifestDigest:string;credentialChanges:{added:number;replaced:number;removed:number;kept:number;names:string[]};excludedTables?:string[]}
 export interface ImportPlan {preview:ImportPreview;dispose:()=>Promise<void>}
 interface Internal {database:Dexie;targetName:string;before:DatabaseDigest;after:DatabaseDigest}
 const plans=new WeakMap<ImportPlan,Internal>();
@@ -41,7 +41,7 @@ export async function prepareImport(files:File[],options:ImportOptions,{database
     ensure(options.keys==='none'||(options.api&&checked.report.credentials!=='excluded'),'导入密钥必须选择 API 范围且备份确实包含加密凭据。');
     target=await openRestoreDatabase(name);const result=target;
     let before!:DatabaseDigest;
-    await database.transaction('r',database.tables,async tx=>{const view=bound(database,tx);before=await digest(view,c.signal);for(const table of backupTables)await eachBackupRow(view,table,async row=>{await keep(tx,Dexie.ignoreTransaction(()=>result.table(table).add(row)));},c.signal);});
+    await database.transaction('r',database.tables,async tx=>{const view=bound(database,tx);before=await digest(view,c.signal);for(const table of backupTables){let batch:any[]=[];const flush=async()=>{if(!batch.length)return;const rows=batch;batch=[];await keep(tx,Dexie.ignoreTransaction(()=>result.table(table).bulkAdd(rows)));};await eachBackupRow(view,table,async row=>{batch.push(row);if(batch.length>=32)await flush();},c.signal);await flush();}});
     const current=await dataCounts(result),incoming=await dataCounts(source),warnings:string[]=[...checked.report.warnings];
     const historicalOwners=new Map<string,string>();
     function own(table:string,id:string,cid:string){const key=table+':'+id;ensure(!historicalOwners.has(key)||historicalOwners.get(key)===cid,'历史消息或版本 ID 跨会话重复，无法安全重映射，已拒绝导入。');historicalOwners.set(key,cid);}
@@ -226,7 +226,7 @@ export async function prepareImport(files:File[],options:ImportOptions,{database
     if(!await result.table('pages').count()){await result.table('pages').add({id:'page-1',order:0});if(!await result.table('items').count())await result.table('items').bulkAdd(defaultItems());}
     await validate(result,c.signal);const after=await digest(result,c.signal),counts=await dataCounts(result);
     const added={...counts};for(const k of Object.keys(added) as (keyof DataCounts)[])added[k]=Math.max(0,counts[k]-current[k]);
-    const plan:ImportPlan={preview:{formatVersion:checked.report.formatVersion,schemaVersion:checked.report.schemaVersion,createdAt:checked.report.snapshotCompletedAt,credentials:checked.report.credentials,incoming,current,result:counts,added,duplicates,conflicts,changed,bytes,warnings:[...new Set(warnings)],options:{...options},credentialChanges,manifestDigest:checked.report.manifestDigest},dispose:async()=>{if(plans.has(plan)){plans.delete(plan);result.close();await Dexie.delete(name);}}};
+    const plan:ImportPlan={preview:{formatVersion:checked.report.formatVersion,schemaVersion:checked.report.schemaVersion,createdAt:checked.report.snapshotCompletedAt,credentials:checked.report.credentials,incoming,current,result:counts,added,duplicates,conflicts,changed,bytes,warnings:[...new Set(warnings)],options:{...options},credentialChanges,manifestDigest:checked.report.manifestDigest,...(checked.report.excludedTables?.length?{excludedTables:[...checked.report.excludedTables]}:{})},dispose:async()=>{if(plans.has(plan)){plans.delete(plan);result.close();await Dexie.delete(name);}}};
     plans.set(plan,{database:result,targetName:database.name,before,after});target=undefined;return plan;
   }finally{clearTimeout(timeout);document.removeEventListener('visibilitychange',hidden);signal?.removeEventListener('abort',abort);await cleanup?.dispose();if(target){target.close();await Dexie.delete(name);}}
 }

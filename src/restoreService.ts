@@ -15,7 +15,7 @@ export function previousRestore(targetName=db.name):Snapshot|null {try{const s=J
  * An abort/quota failure/tab termination before commit leaves the old database intact.
  * The durable raw rollback is independently read back before touching the destination.
  */
-async function replace(source:Dexie,target:Dexie,report:IntegrityReport|undefined,signal:AbortSignal,lease:{assert:()=>Promise<void>},progress?:(p:BackupProgress)=>void,expectedCurrent?:DatabaseDigest):Promise<RestoreReceipt>{
+async function replace(source:Dexie,target:Dexie,excludedTables:readonly string[],signal:AbortSignal,lease:{assert:()=>Promise<void>},progress?:(p:BackupProgress)=>void,expectedCurrent?:DatabaseDigest):Promise<RestoreReceipt>{
   exactSchema(target);exactSchema(source);
   const rollbackName=`claudia-restore-rollback-${crypto.randomUUID()}`,rollback=await open(rollbackName);
   let snapshot:Snapshot|undefined;
@@ -27,7 +27,12 @@ async function replace(source:Dexie,target:Dexie,report:IntegrityReport|undefine
       ensure(!await tx.table('storySessions').filter(s=>s.pending?.expiresAt>Date.now()).count(),'仍有主线请求进行中，请先退出主线生成并等待停止后再恢复。');
       const before=await digest(view,signal);
       if(expectedCurrent)ensure(same(before,expectedCurrent),"当前数据已变化，原预览失效，请重新生成导入预览。");
-      for(const table of backupTables)await eachBackupRow(view,table,async row=>{await keep(tx,Dexie.ignoreTransaction(()=>rollback.table(table).add(row)));},signal);
+      for(const table of backupTables){
+        let batch:any[]=[];
+        const flush=async()=>{if(!batch.length)return;const rows=batch;batch=[];await keep(tx,Dexie.ignoreTransaction(()=>rollback.table(table).bulkAdd(rows)));};
+        await eachBackupRow(view,table,async row=>{batch.push(row);if(batch.length>=32)await flush();},signal);
+        await flush();
+      }
       snapshot={name:rollbackName,targetName:target.name,createdAt:new Date().toISOString(),tables:before};
     });
     ensure(same(snapshot!.tables,await digest(rollback,signal)),'恢复前副本摘要校验失败，当前数据未修改。');
@@ -47,15 +52,16 @@ async function replace(source:Dexie,target:Dexie,report:IntegrityReport|undefine
         ensure(same(await digest(bound(target,tx),signal),snapshot!.tables),'恢复期间当前数据发生变化，已中止；原数据保留。');
         for(const table of backupTables){
           checkAbort(signal);
-          // Keys and their destination URLs remain a single local unit; never bind an old
-          // credential to an imported endpoint with the same config ID.
-
+          // Tables the backup explicitly excluded stay exactly as they are on
+          // this phone: they are neither cleared nor overwritten, and the
+          // digest comparison below still covers them from the snapshot.
+          if(excludedTables.includes(table))continue;
           progress?.({phase:'正在恢复',table,records:0,bytes:0});
           await tx.table(table).clear();
           let last:string|undefined;
           for(;;){
-            const row=await keep(tx,Dexie.ignoreTransaction(()=>(last===undefined?source.table(table).orderBy(':id'):source.table(table).where(':id').above(last)).first()));
-            if(!row)break;checkAbort(signal);await tx.table(table).add(row);last=row[table==='apiCredentials'?'configId':'id'];
+            const rows=await keep(tx,Dexie.ignoreTransaction(()=>(last===undefined?source.table(table).orderBy(':id'):source.table(table).where(':id').above(last)).limit(32).toArray()));
+            if(!rows.length)break;checkAbort(signal);await tx.table(table).bulkAdd(rows);last=rows[rows.length-1][table==='apiCredentials'?'configId':'id'];
           }
         }
         const actual=await digest(bound(target,tx),signal),wanted={...expected};
@@ -64,7 +70,7 @@ async function replace(source:Dexie,target:Dexie,report:IntegrityReport|undefine
         await keep(tx,lease.assert());checkAbort(signal);
       }finally{signal.removeEventListener('abort',abort);}
     });
-    return {rollbackName,restored:true,credentials:report?'preserved':'rollback-copy'};
+    return {rollbackName,restored:true,credentials:'rollback-copy'};
   }finally{rollback.close();}
 }
 export async function restoreToCurrent(files:File[],options:{confirmed:boolean;password?:string;signal?:AbortSignal;onProgress?:(p:BackupProgress)=>void;database?:Dexie;rollback?:boolean;plan?:ImportPlan;importOptions?:ImportOptions}):Promise<RestoreReceipt>{
@@ -93,7 +99,7 @@ export async function restoreToCurrent(files:File[],options:{confirmed:boolean;p
     // A separate connection bypasses only the local write admission guard; the guard
     // remains active for the running UI and all normal services until reload.
     const destination=await open(target.name);
-    try{const receipt=await replace(source,destination,undefined,controller.signal,lease,options.onProgress,options.rollback?undefined:getImportPlan(options.plan??ownedPlan!,target).before);committed=true;return {...receipt,credentials:options.rollback?'rollback-copy':((options.plan??ownedPlan)?.preview.options.keys==='none'?'preserved':'imported')};}finally{destination.close();}
+    try{const receipt=await replace(source,destination,options.rollback?[]:((options.plan??ownedPlan)?.preview.excludedTables??[]),controller.signal,lease,options.onProgress,options.rollback?undefined:getImportPlan(options.plan??ownedPlan!,target).before);committed=true;return {...receipt,credentials:options.rollback?'rollback-copy':((options.plan??ownedPlan)?.preview.options.keys==='none'?'preserved':'imported')};}finally{destination.close();}
   }catch(error){if(error instanceof BackupError)throw error;throw new BackupError('恢复失败或被中断，原子事务未提交；原数据保持不变。恢复前副本（若已生成）保留，可重试或回退。');}
   finally{clearTimeout(timeout);stop();options.signal?.removeEventListener('abort',abort);document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',abort);await ownedPlan?.dispose().catch(()=>{});writer?.close();await lease?.release().catch(()=>{});
     // On success the UI remains write-locked until location.reload(), blocking late AI

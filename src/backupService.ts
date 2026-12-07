@@ -19,10 +19,11 @@ import {
   checkBackupClients,
   watchBackupArrivals,
 } from "./backupGate";
+import {installCanonicalChatBodies,bodyStore,bodyRef} from "./canonicalChatBodies";
 import {
   BackupError, withBackupPhase, type BackupPhase,
-  backupSchemas, legacyBackupSchemas, schemasForVersion,
-  backupTables,
+  backupSchemas, backupSchemasV10, legacyBackupSchemas, schemasForVersion,
+  backupTables, tablesForVersion, bodyTables,
   backupLimits,
   ensure,
   checkAbort,
@@ -50,12 +51,15 @@ export type BackupProgress = {
 };
 type Progress = (value: BackupProgress) => void;
 const owned = new Set<string>();
-async function temporary(prefix: "stage" | "candidate" | "validation", schemaVersion:5|6|7|9=9) {
+async function temporary(prefix: "stage" | "candidate" | "validation", schemaVersion:5|6|7|9|10=9) {
   const name = `claudia-backup-${prefix}-${crypto.randomUUID()}`;
   ensure(!(await Dexie.exists(name)), "临时数据库名称冲突，未覆盖任何数据库。");
   const d = new Dexie(name);
   if (prefix === "stage") d.version(1).stores({ parts: "index" });
   else d.version(schemaVersion).stores(schemasForVersion(schemaVersion));
+  // A v10 candidate must hydrate reference-form rows exactly like the live
+  // database; install the middleware before opening, never after.
+  if (prefix !== "stage" && schemaVersion === 10) installCanonicalChatBodies(d);
   owned.add(name);
   try {
     await d.open();
@@ -91,15 +95,70 @@ export async function eachBackupRow(
       last === undefined
         ? d.table(table).orderBy(":id")
         : d.table(table).where(":id").above(last);
-    const rows = await collection.limit(1).toArray();
+    // Keep large binary/snapshot payloads at one row; batch small metadata rows
+    // to avoid one IndexedDB round-trip per record during backup validation.
+    const batchSize = table === "assets" || table === "conversationSnapshots" || table === "pathNodes" ? 1 : 32;
+    const rows = await collection.limit(batchSize).toArray();
     if (!rows.length) return;
-    const key = rows[0][table === "apiCredentials" ? "configId" : "id"];
-    ensure(
-      typeof key === "string" && key.length > 0 && key.length < 4096,
-      `表 ${table} 存在不支持的主键；没有省略记录。`,
-    );
-    await fn(rows[0]);
-    last = key;
+    for (const row of rows) {
+      checkAbort(signal);
+      const key = row[table === "apiCredentials" ? "configId" : "id"];
+      ensure(
+        typeof key === "string" && key.length > 0 && key.length < 4096,
+        `表 ${table} 存在不支持的主键；没有省略记录。`,
+      );
+      await fn(row);
+      last = key;
+    }
+  }
+}
+/** Read stored rows exactly as IndexedDB holds them, bypassing the canonical
+ * body middleware: body tables yield reference-form rows (no re-inflated
+ * content). Used for v4 export and v4 digest verification. Rows arrive in
+ * primary-key order, one cursor batch at a time; nothing is held in memory
+ * beyond the current row. When called inside a Dexie transaction the same
+ * transaction's snapshot is read; otherwise a short native read transaction
+ * is opened per table scan. */
+export async function eachBackupRawRow(
+  d: Dexie,
+  table: string,
+  fn: (row: any) => Promise<void>,
+  signal?: AbortSignal,
+) {
+  const native = d.backendDB();
+  const inTx = (Dexie.currentTransaction as unknown as {idbtrans?: IDBTransaction} | null)?.idbtrans;
+  let last: IDBValidKey | undefined;
+  for (;;) {
+    checkAbort(signal);
+    // One short native transaction per 32-row batch: an IDB transaction
+    // auto-commits once its request queue empties, so it must never be held
+    // across the awaited per-row work. Inside a Dexie transaction the shared
+    // snapshot transaction is reused instead.
+    const tx = inTx ?? native.transaction(table, 'readonly');
+    const store = tx.objectStore(table);
+    const rows: any[] = await new Promise((resolve, reject) => {
+      const out: any[] = [];
+      const range = last === undefined ? undefined : IDBKeyRange.lowerBound(last, true);
+      const request = store.openCursor(range);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor || out.length >= 32) { resolve(out); return; }
+        out.push(cursor.value);
+        last = cursor.primaryKey;
+        cursor.continue();
+      };
+    });
+    if (!rows.length) return;
+    for (const row of rows) {
+      checkAbort(signal);
+      const key = row[table === "apiCredentials" ? "configId" : "id"];
+      ensure(
+        typeof key === "string" && key.length > 0 && key.length < 4096,
+        `表 ${table} 存在不支持的主键；没有省略记录。`,
+      );
+      await fn(row);
+    }
   }
 }
 export function sanitizeConfig(row: any, redactions: BackupManifest["redactions"]) {
@@ -146,8 +205,26 @@ export async function createBackup(options: {
   password?: string;
   signal?: AbortSignal;
   onProgress?: Progress;
+  /** Format v4 (default for ZIP): chat bodies are exported once via chatBodies
+   * and body tables keep references. Format v3 keeps the legacy hydrated rows. */
+  formatVersion?: 3 | 4;
+  /** Tables the user explicitly excluded. They are recorded in the manifest;
+   * restore keeps the phone's current rows for those tables. */
+  excludeTables?: BackupTable[];
 }): Promise<BackupExport> {
   const db = options.database ?? phoneDatabase;
+  const formatVersion = options.formatVersion ?? 3;
+  const excluded = new Set(options.excludeTables ?? []);
+  ensure(
+    [...excluded].every(t => (backupTables as string[]).includes(t) || (t as string) === 'chatBodies'),
+    "不支持排除的数据表。",
+  );
+  // Bodies are the point of v4: excluding chatBodies while keeping body rows
+  // would export references with no bodies to resolve them against.
+  ensure(
+    formatVersion !== 4 || !excluded.has('chatBodies' as BackupTable),
+    "新格式备份必须包含聊天正文表，不能单独排除。",
+  );
   ensure(
     options.closedOtherClients,
     "请先关闭其他标签页和独立PWA，并确认后再导出。",
@@ -208,14 +285,15 @@ export async function createBackup(options: {
       supportedDataSchema(db),
       '数据库结构未受支持；不会自动迁移、忽略未知表或继续导出。',
     );
+    const exportTables = formatVersion === 4 ? tablesForVersion(10) : backupTables;
     const m: BackupManifest = {
       format: "claudia-phone-backup",
-      version: 3,
+      version: formatVersion,
       codec: 1,
       backupId: crypto.randomUUID(),
       sourceOrigin: location.origin,
-      schemaVersion: 9,
-      nativeVersion: 90,
+      schemaVersion: formatVersion === 4 ? 10 : 9,
+      nativeVersion: formatVersion === 4 ? 100 : 90,
       createdAt: new Date().toISOString(),
       snapshotCompletedAt: "",
       coordination,
@@ -224,6 +302,7 @@ export async function createBackup(options: {
       parts: [],
       credentials: options.includeCredentials ? (options.password ? "encrypted" : "included") : "excluded",
       redactions: [],
+      ...(excluded.size ? { excludedTables: [...excluded] as BackupTable[] } : {}),
     };
     let key: CryptoKey | undefined;
     let integrityKey: CryptoKey | undefined;
@@ -301,22 +380,27 @@ export async function createBackup(options: {
         if (used === buffer.length) await flush();
       }
     };
-    await db.transaction("r", backupTables, async () => {
+    await db.transaction("r", exportTables.map(t=>db.table(t as string)), async () => {
       phase='export-validate';
       await validateTimelineDatabase(db);
-      for (const table of backupTables) {
-        const sourceCount = await db.table(table).count();
+      for (const table of exportTables) {
+        const sourceCount = await db.table(table as string).count();
         const info = {
-          schema: backupSchemas[table],
+          schema: (formatVersion === 4 ? backupSchemasV10 : backupSchemas)[table as keyof typeof backupSchemas] as string,
           sourceCount,
           count: 0,
           digest: await Dexie.waitFor(tableSeed(table)),
         };
-        m.tables[table] = info;
+        (m.tables as Record<string, typeof info>)[table] = info;
+        if (excluded.has(table as BackupTable)) continue;
         if (table === "apiCredentials" && !options.includeCredentials) continue;
-        await eachBackupRow(
-          db,
-          table,
+        // v4 body tables are read in stored reference form: one shared body
+        // per distinct text, instead of re-inflating the same text into every
+        // message, variant, path node and snapshot row.
+        const readRows = formatVersion === 4 && ((bodyTables as readonly string[]).includes(table) || table === bodyStore)
+          ? (fn: (row: any) => Promise<void>) => eachBackupRawRow(db, table, fn, controller.signal)
+          : (fn: (row: any) => Promise<void>) => eachBackupRow(db, table, fn, controller.signal);
+        await readRows(
           async (original) => {
             pendingWork = (async () => {
               checkAbort(controller.signal);
@@ -367,7 +451,6 @@ export async function createBackup(options: {
             })();
             await Dexie.waitFor(pendingWork, 20000);
           },
-          controller.signal,
         );
       }
       pendingWork = flush();
@@ -377,7 +460,7 @@ export async function createBackup(options: {
     checkAbort(controller.signal);
     phase=key?'export-encrypt':'export-encode';
     m.snapshotCompletedAt = new Date().toISOString();
-    for (const table of backupTables) m.tables[table].digest = await protectDigest(m.tables[table].digest, integrityKey);
+    for (const table of exportTables) (m.tables as Record<string, {digest:string}>)[table].digest = await protectDigest((m.tables as Record<string, {digest:string}>)[table].digest, integrityKey);
     for (const resource of m.resources) resource.digest = await protectDigest(resource.digest, integrityKey);
     if (key && m.encryption)
       m.encryption.authTag = base64(
@@ -433,10 +516,20 @@ export async function createBackup(options: {
 function validateManifest(input: any): asserts input is BackupManifest {
   ensure(
     input?.format === "claudia-phone-backup" &&
-      ((input.version === 1 && input.schemaVersion===5 && input.nativeVersion===50)||(input.version===2 && input.schemaVersion===6 && input.nativeVersion===60)||(input.version===3 && ((input.schemaVersion===7 && input.nativeVersion===70)||(input.schemaVersion===9 && input.nativeVersion===90)))) &&
+      ((input.version === 1 && input.schemaVersion===5 && input.nativeVersion===50)||(input.version===2 && input.schemaVersion===6 && input.nativeVersion===60)||(input.version===3 && ((input.schemaVersion===7 && input.nativeVersion===70)||(input.schemaVersion===9 && input.nativeVersion===90)))||(input.version===4 && input.schemaVersion===10 && input.nativeVersion===100)) &&
       input.codec === 1,
     "备份格式或数据库版本不受支持，未恢复任何正式数据。",
   );
+  if (input.excludedTables !== undefined) {
+    ensure(
+      Array.isArray(input.excludedTables) &&
+        input.excludedTables.length <= 4 &&
+        new Set(input.excludedTables).size === input.excludedTables.length &&
+        input.excludedTables.every((t: unknown) => typeof t === "string" && (backupTables as string[]).includes(t)),
+      "备份排除表清单无效。",
+    );
+  }
+  const excluded = new Set<string>(input.excludedTables ?? []);
   if(input.sourceOrigin!==undefined){let valid=false;try{const u=new URL(input.sourceOrigin);valid=["http:","https:"].includes(u.protocol)&&u.origin===input.sourceOrigin;}catch{}ensure(valid,"备份来源信息无效。");}
   ensure(
     typeof input.createdAt === "string" &&
@@ -479,7 +572,9 @@ function validateManifest(input: any): asserts input is BackupManifest {
     ensure(
       table === "apiCredentials" && input.credentials === "excluded"
         ? v.count === 0
-        : v.sourceCount === v.count,
+        : excluded.has(table)
+          ? v.count === 0 && v.sourceCount > 0
+          : v.sourceCount === v.count,
       "表记录存在未说明的省略。",
     );
     total += v.count;
@@ -562,7 +657,7 @@ function validateManifest(input: any): asserts input is BackupManifest {
 }
 export interface IntegrityReport {
   status: "verified" | "rehearsed";
-  formatVersion: 1 | 2 | 3;
+  formatVersion: 1 | 2 | 3 | 4;
   sourceOrigin?: string;
   identities: number;
   dailyVisibleCharacters: number;
@@ -570,7 +665,7 @@ export interface IntegrityReport {
   snapshotCompletedAt: string;
   manifestDigest: string;
   candidateName?: string;
-  schemaVersion: 5 | 6 | 7 | 9;
+  schemaVersion: 5 | 6 | 7 | 9 | 10;
   counts: Record<string, number>;
   totalRecords: number;
   parts: number;
@@ -581,6 +676,7 @@ export interface IntegrityReport {
   recordDigestsMatch: true;
   referencesValid: true;
   sourceDatabaseWritten: false;
+  excludedTables?: string[];
 }
 export interface ReadbackResult {
   report: IntegrityReport;
@@ -665,6 +761,7 @@ export async function readBackup(
       options.mode === "rehearse" ? "candidate" : "validation", m.schemaVersion,
     );
     const target = candidate;
+    const isV4 = m.version === 4;
     const decoder = new TextDecoder("utf-8", { fatal: true });
     let pending = "",
       records = 0,
@@ -674,6 +771,31 @@ export async function readBackup(
     const counts = Object.fromEntries(
       backupTables.map((t) => [t, 0]),
     ) as Record<BackupTable, number>;
+    // Writes are batched 32 rows at a time. Reference-form v4 body rows go
+    // through a native transaction: Dexie would reject them (the middleware
+    // requires a content field and rejects a content-addressed body id).
+    let writeTable: string | null = null;
+    let writeBuffer: any[] = [];
+    const flushWrites = async () => {
+      if (!writeBuffer.length || !writeTable) { writeBuffer = []; return; }
+      const table = writeTable;
+      const rows = writeBuffer;
+      writeBuffer = [];
+      writeTable = null;
+      if (isV4 && ((bodyTables as readonly string[]).includes(table) || table === bodyStore)) {
+        const native = target.backendDB();
+        await new Promise<void>((resolve, reject) => {
+          const tx = native.transaction(table, "readwrite");
+          const store = tx.objectStore(table);
+          for (const row of rows) store.put(row);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error ?? new Error("写入事务中止"));
+        });
+      } else {
+        await target.table(table).bulkAdd(rows);
+      }
+    };
     const parseLine = async (line: string) => {
       checkAbort(signal);
       ensure(
@@ -746,8 +868,10 @@ export async function readBackup(
           records <= backupLimits.maxRecords,
         "记录数量超出清单。",
       );
-      // This instance is always a newly generated isolated DB, never claudia-phone.
-      await target.table(table).add(row);
+      if (writeTable !== null && writeTable !== table) await flushWrites();
+      if (writeBuffer.length >= 32) await flushWrites();
+      writeTable = table;
+      writeBuffer.push(row);
     };
     for (const p of m.parts) {
       checkAbort(signal);
@@ -759,7 +883,7 @@ export async function readBackup(
       let data = new Uint8Array(await file.arrayBuffer());
       ensure(
         (await sha(data)) === p.digest,
-        "分卷摘要不符，文件已损坏或被修改。",
+        `分卷 ${p.name} 摘要不符，文件已损坏或被修改，未执行恢复。`,
       );
       if (key) {
         try {
@@ -775,7 +899,10 @@ export async function readBackup(
             ),
           );
         } catch {
-          throw new BackupError("密码错误或加密分卷损坏。");
+          // The SHA-256 above already matched, so these bytes are exactly
+          // what was exported: an authentication failure here means the
+          // password is wrong, not that the file is damaged.
+          throw new BackupError(`分卷 ${p.name} 解密失败：密码错误，未执行恢复。`);
         }
       }
       try {
@@ -790,6 +917,7 @@ export async function readBackup(
         ensure(line.length > 0, "出现空记录。");
         await parseLine(line);
       }
+      await flushWrites();
       ensure(
         pending.length <= backupLimits.recordBytes,
         "单条记录超过安全工作集。",
@@ -807,6 +935,7 @@ export async function readBackup(
       throw new BackupError("分卷文本末尾损坏。");
     }
     ensure(pending.length === 0, "最后一条记录不完整。");
+    await flushWrites();
     // Re-read persisted records, not the in-memory parser input.
     for (const table of backupTables) {
       checkAbort(signal);
@@ -816,13 +945,13 @@ export async function readBackup(
         "表记录数量与清单不一致。",
       );
       let digest = await tableSeed(table);
-      await eachBackupRow(
-        target,
-        table,
+      const readRows = isV4 && ((bodyTables as readonly string[]).includes(table) || (table as string) === bodyStore)
+        ? (fn: (row: any) => Promise<void>) => eachBackupRawRow(target, table, fn, signal)
+        : (fn: (row: any) => Promise<void>) => eachBackupRow(target, table, fn, signal);
+      await readRows(
         async (row) => {
           digest = await nextDigest(digest, await rowBytes(table, row));
         },
-        signal,
       );
       ensure(
         (await protectDigest(digest, integrityKey)) === m.tables[table].digest,
@@ -869,6 +998,7 @@ export async function readBackup(
       recordDigestsMatch: true,
       referencesValid: true,
       sourceDatabaseWritten: false,
+      ...(m.excludedTables?.length ? { excludedTables: [...m.excludedTables] } : {}),
     };
     checkAbort(signal);
     if (options.mode === "verify") {
@@ -897,81 +1027,145 @@ export async function validateReferences(
   const errors = new Map<string, number>(),
     warnings = new Set<string>();
   const bad = (code: string) => errors.set(code, (errors.get(code) || 0) + 1);
-  const exists = async (table: BackupTable, id: unknown) =>
-    typeof id === "string" && !!(await d.table(table).get(id));
-  const optional = async (table: BackupTable, id: unknown, code: string) => {
-    if (id !== undefined && id !== "" && !(await exists(table, id))) bad(code);
+  // Existence checks are resolved in 32-id bulkGet batches and memoized per
+  // table, so a 2,000-message backup no longer issues one IndexedDB get per
+  // row. Each scan runs in two passes: collect the referenced ids, resolve
+  // them, then run the per-row checks against the resolved sets. The checks
+  // themselves — codes and counts — are unchanged.
+  const index = new (class {
+    private cache = new Map<string, Map<string, boolean>>();
+    async resolve(table: string, ids: Iterable<unknown>): Promise<Map<string, boolean>> {
+      const distinct = [...new Set([...ids].filter((id): id is string => typeof id === "string"))];
+      const known = this.cache.get(table) ?? new Map<string, boolean>();
+      const missing = distinct.filter((id) => !known.has(id));
+      for (let i = 0; i < missing.length; i += 32) {
+        const chunk = missing.slice(i, i + 32);
+        const rows = await d.table(table).bulkGet(chunk);
+        chunk.forEach((id, j) => known.set(id, rows[j] !== undefined));
+      }
+      this.cache.set(table, known);
+      return new Map(distinct.map((id) => [id, known.get(id) ?? false]));
+    }
+    async rows(table: string, ids: Iterable<unknown>): Promise<Map<string, any>> {
+      const distinct = [...new Set([...ids].filter((id): id is string => typeof id === "string"))];
+      const out = new Map<string, any>();
+      for (let i = 0; i < distinct.length; i += 32) {
+        const chunk = distinct.slice(i, i + 32);
+        const found = await d.table(table).bulkGet(chunk);
+        chunk.forEach((id, j) => { if (found[j] !== undefined) out.set(id, found[j]); });
+      }
+      return out;
+    }
+  })();
+  const optionalResolved = (resolved: Map<string, boolean>, id: unknown, code: string) => {
+    if (id !== undefined && id !== "" && !resolved.get(id as string)) bad(code);
   };
   await eachBackupRow(d,"worlds",async x=>{
     if(x.storyDocument!==undefined){try{await verifyDocumentSnapshot(x.storyDocument);}catch{bad('worlds.storyDocument');}}
     if(x.storyPreferences!==undefined){try{validateStoryPreferences(x.storyPreferences);}catch{bad('worlds.storyPreferences');}}
     if(x.script!==undefined){try{validateScriptConfig(x.script);}catch{bad("worlds.script");}}
   },signal);
+  const itemPageIds: unknown[] = [], itemIcons: unknown[] = [];
+  await eachBackupRow(d, "items", async (x) => { itemPageIds.push(x.pageId); itemIcons.push(x.icon); }, signal);
+  const itemPages = await index.resolve("pages", itemPageIds);
+  const itemIconsResolved = await index.resolve("assets", itemIcons);
   await eachBackupRow(
     d,
     "items",
     async (x) => {
-      if (!(await exists("pages", x.pageId))) bad("items.pageId");
-      await optional("assets", x.icon, "items.icon");
+      if (!itemPages.get(x.pageId as string)) bad("items.pageId");
+      optionalResolved(itemIconsResolved, x.icon, "items.icon");
     },
     signal,
   );
+  const themeWallpapers: unknown[] = [], themeHubAssets: unknown[] = [], themeAvatars: unknown[] = [], themeWorldIds: unknown[] = [];
+  await eachBackupRow(d, "themes", async (x) => {
+    themeWallpapers.push(x.wallpaper);
+    try { for (const id of hubAssetIds(x.chatHub)) themeHubAssets.push(id); } catch { /* pass 2 reports it */ }
+    if (x.userIdentities && typeof x.userIdentities === "object" && !Array.isArray(x.userIdentities))
+      for (const identity of Object.values(x.userIdentities) as any[])
+        themeAvatars.push((identity as Record<string, unknown>)?.avatar);
+    themeWorldIds.push(x.worldId);
+  }, signal);
+  const themeWallpaperResolved = await index.resolve("assets", themeWallpapers);
+  const themeHubResolved = await index.resolve("assets", themeHubAssets);
+  const themeAvatarResolved = await index.resolve("assets", themeAvatars);
+  const themeWorldResolved = await index.resolve("worlds", themeWorldIds);
   await eachBackupRow(
     d,
     "themes",
     async (x) => {
-      await optional("assets", x.wallpaper, "themes.wallpaper");
+      optionalResolved(themeWallpaperResolved, x.wallpaper, "themes.wallpaper");
       if(x.chatMessageBanners!==undefined&&typeof x.chatMessageBanners!=='boolean')bad('themes.chatMessageBanners');
       if(x.phaseChatLink!==undefined&&!validPhaseChatSettings(x.phaseChatLink))bad('themes.phaseChatLink');
-      if(x.chatHub!==undefined){try{validateChatHub(x.chatHub);for(const id of hubAssetIds(x.chatHub))await optional("assets",id,"themes.chatHub.images");}catch{bad("themes.chatHub");}}
+      if(x.chatHub!==undefined){try{validateChatHub(x.chatHub);for(const id of hubAssetIds(x.chatHub))optionalResolved(themeHubResolved,id,"themes.chatHub.images");}catch{bad("themes.chatHub");}}
       try{validateThemeAppearance(x);}catch{bad("themes.appearance");}
       if (x.userIdentities !== undefined) {
         if (!x.userIdentities || typeof x.userIdentities !== "object" || Array.isArray(x.userIdentities)) bad("themes.userIdentities");
         else for (const identity of Object.values(x.userIdentities)) {
           if (!identity || typeof identity !== "object" || Array.isArray(identity)) bad("themes.userIdentities.profile");
-          else await optional("assets", (identity as Record<string, unknown>).avatar, "themes.userIdentities.avatar");
+          else optionalResolved(themeAvatarResolved, (identity as Record<string, unknown>).avatar, "themes.userIdentities.avatar");
         }
       }
-      if (x.worldId && !(await exists("worlds", x.worldId)))
+      if (x.worldId && !themeWorldResolved.get(x.worldId as string))
         warnings.add("存在遗留主题worldId，不会据此分配空间。");
     },
     signal,
   );
+  const charAvatars: unknown[] = [], charApiIds: unknown[] = [], charWorldIds: unknown[] = [];
+  await eachBackupRow(d, "characters", async (x) => { charAvatars.push(x.avatar); charApiIds.push(x.apiConfigId); charWorldIds.push(x.worldId); }, signal);
+  const charAvatarResolved = await index.resolve("assets", charAvatars);
+  const charApiResolved = await index.resolve("apiConfigs", charApiIds);
+  const charWorldResolved = await index.resolve("worlds", charWorldIds);
   await eachBackupRow(
     d,
     "characters",
     async (x) => {
-      await optional("assets", x.avatar, "characters.avatar");
+      optionalResolved(charAvatarResolved, x.avatar, "characters.avatar");
       if(x.dailyFriendship !== undefined && !validFriendship(x.dailyFriendship)) bad("characters.dailyFriendship");
-      if (x.apiConfigId && !(await exists("apiConfigs", x.apiConfigId)))
+      if (x.apiConfigId && !charApiResolved.get(x.apiConfigId as string))
         warnings.add("存在已失效角色API引用，需恢复后手动选择。");
-      if (x.worldId && !(await exists("worlds", x.worldId)))
+      if (x.worldId && !charWorldResolved.get(x.worldId as string))
         warnings.add("存在遗留角色worldId，原样保留。");
     },
     signal,
   );
+  const profileWorldIds: unknown[] = [], profileCharIds: unknown[] = [];
+  await eachBackupRow(d, "worldProfiles", async (x) => { profileWorldIds.push(x.worldId); profileCharIds.push(x.characterId); }, signal);
+  const profileWorldResolved = await index.resolve("worlds", profileWorldIds);
+  const profileCharResolved = await index.resolve("characters", profileCharIds);
   await eachBackupRow(
     d,
     "worldProfiles",
     async (x) => {
       if (
-        !(await exists("worlds", x.worldId)) ||
-        !(await exists("characters", x.characterId))
+        !profileWorldResolved.get(x.worldId as string) ||
+        !profileCharResolved.get(x.characterId as string)
       )
         bad("worldProfiles.parents");
       if(x.scriptOrder!==undefined&&(!Number.isInteger(x.scriptOrder)||x.scriptOrder<0||x.scriptOrder>29))bad("worldProfiles.scriptOrder");
     },
     signal,
   );
+  const convCharIds: unknown[] = [], convWorldIds: unknown[] = [], convApiIds: unknown[] = [], convBgAssets: unknown[] = [];
+  await eachBackupRow(d, "conversations", async (x) => {
+    convCharIds.push(x.characterId); convWorldIds.push(x.worldId); convApiIds.push(x.apiConfigId);
+    if (x.chatSettings && typeof x.chatSettings === "object" && x.chatSettings.background?.kind === "image")
+      convBgAssets.push(x.chatSettings.background.assetId);
+  }, signal);
+  const convCharResolved = await index.resolve("characters", convCharIds);
+  const convWorldResolved = await index.resolve("worlds", convWorldIds);
+  const convApiResolved = await index.resolve("apiConfigs", convApiIds);
+  const convBgResolved = await index.resolve("assets", convBgAssets);
   await eachBackupRow(
     d,
     "conversations",
     async (x) => {
-      if (!(await exists("characters", x.characterId)))
+      if (!convCharResolved.get(x.characterId as string))
         bad("conversations.characterId");
       if (
         !(x.mode === "daily" || x.mode === "world") ||
-        (x.mode === "world" && !(await exists("worlds", x.worldId))) ||
+        (x.mode === "world" && !convWorldResolved.get(x.worldId as string)) ||
         (x.mode === "daily" && x.worldId)
       )
         bad("conversations.mode/worldId");
@@ -984,10 +1178,10 @@ export async function validateReferences(
         ])
       )
         bad("conversations.scopeKey");
-      if (x.apiConfigId && !(await exists("apiConfigs", x.apiConfigId)))
+      if (x.apiConfigId && !convApiResolved.get(x.apiConfigId as string))
         warnings.add("存在已删除的会话API引用；不会自动改配。");
       if (x.chatSettings && typeof x.chatSettings === "object" && x.chatSettings.background?.kind === "image")
-        await optional("assets", x.chatSettings.background.assetId, "conversations.chatSettings.background");
+        optionalResolved(convBgResolved, x.chatSettings.background.assetId, "conversations.chatSettings.background");
       if (x.sendingToken)
         warnings.add("备份含历史生成锁字段；候选库不运行应用或发出模型请求。");
     },
@@ -1008,6 +1202,7 @@ export async function validateReferences(
     x: any,
     lookup: (id: string) => Promise<any>,
     scope?: string,
+    convExists?: (id: unknown) => boolean,
   ) => {
     checkAbort(signal);
     if (
@@ -1016,7 +1211,7 @@ export async function validateReferences(
       typeof x.content !== "string" ||
       !["user", "assistant", "system", "tool"].includes(x.role) ||
       (scope && x.conversationId !== scope) ||
-      !(await exists("conversations", x.conversationId))
+      (convExists ? !convExists(x.conversationId) : false)
     ) {
       bad("messages.shape/parent");
       return;
@@ -1030,17 +1225,25 @@ export async function validateReferences(
         bad("messages.activeVariantId");
     }
   };
+  const msgConvIds: unknown[] = [], msgVariantIds: unknown[] = [];
+  await eachBackupRow(d, "messages", async (x) => { msgConvIds.push(x.conversationId); if (x.activeVariantId) msgVariantIds.push(x.activeVariantId); }, signal);
+  const msgConvResolved = await index.resolve("conversations", msgConvIds);
+  const msgVariants = await index.rows("messageVariants", msgVariantIds);
+  const msgConvExists = (id: unknown) => msgConvResolved.get(id as string) ?? false;
   await eachBackupRow(
     d,
     "messages",
-    (x) => message(x, (id) => d.table("messageVariants").get(id)),
+    (x) => message(x, async (id) => msgVariants.get(id), undefined, msgConvExists),
     signal,
   );
+  const variantMsgIds: unknown[] = [];
+  await eachBackupRow(d, "messageVariants", async (x) => { variantMsgIds.push(x.messageId); }, signal);
+  const variantParents = await index.rows("messages", variantMsgIds);
   await eachBackupRow(
     d,
     "messageVariants",
     async (x) => {
-      const p = await d.table("messages").get(x.messageId);
+      const p = variantParents.get(x.messageId as string);
       if (
         !p ||
         p.role !== "assistant" ||
@@ -1052,13 +1255,17 @@ export async function validateReferences(
     },
     signal,
   );
+  const revMsgIds: unknown[] = [], revVariantIds: unknown[] = [];
+  await eachBackupRow(d, "messageRevisions", async (x) => { revMsgIds.push(x.messageId); if (x.variantId) revVariantIds.push(x.variantId); }, signal);
+  const revParents = await index.rows("messages", revMsgIds);
+  const revVariants = await index.rows("messageVariants", revVariantIds);
   await eachBackupRow(
     d,
     "messageRevisions",
     async (x) => {
-      const p = await d.table("messages").get(x.messageId);
+      const p = revParents.get(x.messageId as string);
       const v = x.variantId
-        ? await d.table("messageVariants").get(x.variantId)
+        ? revVariants.get(x.variantId as string)
         : undefined;
       if (
         !p ||
@@ -1073,12 +1280,16 @@ export async function validateReferences(
     },
     signal,
   );
+  const snapConvIds: unknown[] = [];
+  await eachBackupRow(d, "conversationSnapshots", async (x) => { snapConvIds.push(x.conversationId); }, signal);
+  const snapConvResolved = await index.resolve("conversations", snapConvIds);
+  const snapConvExists = (id: unknown) => snapConvResolved.get(id as string) ?? false;
   await eachBackupRow(
     d,
     "conversationSnapshots",
     async (x) => {
       if (
-        !(await exists("conversations", x.conversationId)) ||
+        !snapConvExists(x.conversationId) ||
         !Array.isArray(x.messages) ||
         !Array.isArray(x.variants)
       ) {
@@ -1095,7 +1306,7 @@ export async function validateReferences(
       )
         bad("snapshots.duplicateId");
       for (const row of x.messages)
-        await message(row, async (id) => variants.get(id), x.conversationId);
+        await message(row, async (id) => variants.get(id), x.conversationId, snapConvExists);
       for (const v of x.variants)
         if (
           !messages.has(v.messageId) ||
@@ -1106,6 +1317,9 @@ export async function validateReferences(
     },
     signal,
   );
+  const loreWorldIds: unknown[] = [];
+  await eachBackupRow(d, "lorebooks", async (x) => { if (Array.isArray(x.worldIds)) for (const id of x.worldIds) loreWorldIds.push(id); }, signal);
+  const loreWorldResolved = await index.resolve("worlds", loreWorldIds);
   await eachBackupRow(
     d,
     "lorebooks",
@@ -1113,20 +1327,26 @@ export async function validateReferences(
       if (!Array.isArray(x.worldIds)) bad("lorebooks.worldIds");
       else
         for (const id of x.worldIds)
-          if (!(await exists("worlds", id)))
+          if (!loreWorldResolved.get(id as string))
             warnings.add("世界书保留已删除世界的绑定ID，不会复活或重绑世界。");
     },
     signal,
   );
+  const entryBookIds: unknown[] = [];
+  await eachBackupRow(d, "loreEntries", async (x) => { entryBookIds.push(x.lorebookId); }, signal);
+  const entryBookResolved = await index.resolve("lorebooks", entryBookIds);
   await eachBackupRow(
     d,
     "loreEntries",
     async (x) => {
-      if (!(await exists("lorebooks", x.lorebookId)))
+      if (!entryBookResolved.get(x.lorebookId as string))
         bad("loreEntries.lorebookId");
     },
     signal,
   );
+  const credConfigIds: unknown[] = [];
+  await eachBackupRow(d, "apiCredentials", async (x) => { credConfigIds.push(x.configId); }, signal);
+  const credConfigResolved = await index.resolve("apiConfigs", credConfigIds);
   await eachBackupRow(
     d,
     "apiCredentials",
@@ -1134,7 +1354,7 @@ export async function validateReferences(
       if (
         m.credentials === "excluded" ||
         typeof x.apiKey !== "string" ||
-        !(await exists("apiConfigs", x.configId))
+        !credConfigResolved.get(x.configId as string)
       )
         bad("apiCredentials.configId");
     },
@@ -1160,17 +1380,21 @@ export async function validateReferences(
  * Read-only preflight for failed exports: no ZIP, temporary database, credentials,
  * or chat contents leave the device. Reports approximate serialized bytes by table.
  */
-export async function auditBackupDataSize(database: Dexie = phoneDatabase, signal?: AbortSignal) {
+export async function auditBackupDataSize(database: Dexie = phoneDatabase, signal?: AbortSignal, formatVersion: 3 | 4 = 3) {
   await database.open();
   const tables: Array<{table: string; records: number; bytes: number}> = [];
   let totalBytes = 0;
-  for (const table of backupTables) {
+  const auditTables = formatVersion === 4 ? tablesForVersion(10) : backupTables;
+  for (const table of auditTables) {
     let records = 0, bytes = 0;
-    await eachBackupRow(database, table, async row => {
-      const encoded = await rowBytes(table as BackupTable, row);
+    const readRows = formatVersion === 4 && ((bodyTables as readonly string[]).includes(table) || table === bodyStore)
+      ? (fn: (row: any) => Promise<void>) => eachBackupRawRow(database, table, fn, signal)
+      : (fn: (row: any) => Promise<void>) => eachBackupRow(database, table, fn, signal);
+    await readRows(async row => {
+      const encoded = await rowBytes(table, row);
       bytes += encoded.length + 1;
       records++;
-    }, signal);
+    });
     tables.push({table, records, bytes});
     totalBytes += bytes;
   }
