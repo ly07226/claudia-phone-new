@@ -14,8 +14,7 @@ import {rawHistoryRecall} from './rawHistoryRecall';
 import {characterLifeContext} from './characterLifeChat';
 import {realTimeContext} from './realTimeContext';
 import {assemblePromptPayload,type PromptSourceBlock} from './promptAssembler';
-import {selectWorldBooks} from './worldBookBinding';
-import {loadBindingConfig} from './worldBookBindingStorage';
+import {selectWorldBooks} from './worldBookScope';
 import {resolveChatPreset} from './chatPresets';
 import {registerRequestDiagnostics,type SourceInput} from './chatRequestDiagnostics';
 /** Recent raw history count, not a text/persona rejection threshold. */
@@ -49,10 +48,9 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
   if(images.length)imagesByMessage.set(m.id,images);
  }
  const allBooks=options.externalLore?[]:await db.lorebooks.toArray();
- // Binding-based selection (Float): only the worldBookIds resolved for this
- // character/app are injected; with no binding configured, legacy scope
- // (global books + books of the conversation's world) applies instead.
- const selection=options.externalLore?{selected:[] as typeof allBooks,skipped:[] as {lorebookId:string;reason:'book-disabled'|'out-of-scope'}[]}:selectWorldBooks(allBooks,{characterId:conversation.characterId,appId:'chat',mode:conversation.mode,worldId:conversation.worldId,bindings:loadBindingConfig(db.name)});
+ // Universal selection: global books + books of the conversation's world,
+ // the same for every character and every app. No per-character binding.
+ const selection=options.externalLore?{selected:[] as typeof allBooks,skipped:[] as {lorebookId:string;reason:'book-disabled'|'out-of-scope'}[]}:selectWorldBooks(allBooks,{mode:conversation.mode,worldId:conversation.worldId});
  const worldBooks=selection.selected;
  const skippedBooks=selection.skipped;
  const loreEntries=worldBooks.length?await db.loreEntries.where('lorebookId').anyOf(worldBooks.map(b=>b.id)).toArray():[];

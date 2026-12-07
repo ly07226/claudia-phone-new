@@ -3,8 +3,7 @@ import {normalizeEntry,type Lorebook,type LoreEntry} from './loreTypes';
 import type {Conversation,Message,ContextMessage} from './chatTypes';
 import type {RegexHits} from './loreRegex';
 import {isWorldBookEntryActivated,inspectWorldBookEntry} from './promptAssembler';
-import {selectWorldBooks} from './worldBookBinding';
-import {loadBindingConfig} from './worldBookBindingStorage';
+import {selectWorldBooks} from './worldBookScope';
 export interface LoreMessageRef { id: string; role: "user" | "assistant" }
 export type LoreSkipReason = "injected" | "book-disabled" | "entry-disabled" | "compatibility-paused" | "no-user-message" | "regex-error" | "primary-miss" | "secondary-miss" | "probability" | "context-budget" | "book-budget" | "prompt-disabled";
 export interface LoreDiagnostic {
@@ -106,9 +105,9 @@ export function injectLore(
 
 export async function loreForConversation(c:Conversation,history:Message[],remainingBudget?:number,random:()=>number=Math.random){
  const all=await db.lorebooks.toArray();
- // Same binding-based selection as the chat path: resolved slot ids win;
- // with no binding configured, legacy scope (global + conversation world).
- const selection=selectWorldBooks(all,{characterId:c.characterId,appId:'chat',mode:c.mode,worldId:c.worldId,bindings:loadBindingConfig(db.name)});
+ // Same universal selection as the chat path: global books + books of the
+ // conversation's world, the same for every character.
+ const selection=selectWorldBooks(all,{mode:c.mode,worldId:c.worldId});
  const books=selection.selected;
  const rows=books.length?await db.loreEntries.where('lorebookId').anyOf(books.map(b=>b.id)).toArray():[];
  const candidates=rows.map(entry=>({entry,book:books.find(b=>b.id===entry.lorebookId)!}));

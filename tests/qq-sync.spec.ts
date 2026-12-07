@@ -121,21 +121,21 @@ test('QQ current topic activates global worldbook rules without leaking private 
  expect(JSON.stringify(qqRequestContext(f.snapshot.messages,f.snapshot.data,[],[],'今天晚饭吃什么'))).not.toContain('婚姻话题的有效世界书设定');
 });
 
-test('QQ snapshot carries the explicit persona and QQ-bound books; persona edits re-sync',async({page})=>{
+test('QQ snapshot carries the explicit persona and global books; persona edits re-sync',async({page})=>{
  const f=await fixture(page);
  await page.evaluate(async()=>{
   const {db}=await import('/src/store.ts');
   const {newBook,newEntry}=await import('/src/loreTypes.ts');
-  const book={...newBook(),id:'qq-bound-book',global:false,worldIds:[]};
+  // Worldbooks are universal: QQ (a Daily conversation) reads global books only.
+  const book={...newBook(),id:'qq-global-book',global:true,worldIds:[]};
   await db.lorebooks.put(book);
-  await db.loreEntries.put({...newEntry(book.id),id:'qq-bound-entry',constant:true,content:'QQ_BOUND_LORE'});
-  localStorage.setItem('claudia:float:bindings:'+encodeURIComponent(db.name),JSON.stringify({globalDefaults:{},characterBindings:[{characterId:'qq-role',defaults:{},appOverrides:{qq:{worldBookIds:['qq-bound-book']}}}]}));
+  await db.loreEntries.put({...newEntry(book.id),id:'qq-global-entry',constant:true,content:'QQ_GLOBAL_LORE'});
  });
  await f.direct();
  expect(f.snapshot.data.persona).toContain('You are 角色A.');
  expect(f.snapshot.data.persona).toContain('独立人设A');
  expect(f.snapshot.data.personaSummary).toContain('角色A');
- expect(JSON.stringify(f.snapshot.data.documents)).toContain('QQ_BOUND_LORE');
+ expect(JSON.stringify(f.snapshot.data.documents)).toContain('QQ_GLOBAL_LORE');
  expect(qqRequestContext(f.snapshot.messages,f.snapshot.data,[],[],'你好')[0].content).toContain('独立人设A');
  await page.evaluate(async()=>{const {db}=await import('/src/store.ts');await db.characters.update('qq-role',{persona:'改过的人设B'});});
  await f.direct();
