@@ -1,5 +1,6 @@
 import {resolveQqLocalConversation} from './qqDailySync';
-import {syncQqSnapshot} from './qqContextSync';
+import {syncQqSnapshot,readQqPersonaSync} from './qqContextSync';
+import {loadQqPersonaForConversation} from './qqContextSnapshot';
 import {authorizeQqAi,disableQqAi,deleteQqAi,getQqAiStatus,deleteQqContext} from './qqAiAuthorization';
 import {buildContext} from './chatContext';
 import {restoreWechatFromBackupZip} from './backupZip';
@@ -124,6 +125,15 @@ export function WechatIntegrationSettings(){
  const [qqContextStatus,setQqContextStatus]=useState('');
  const [qqSyncIssue,setQqSyncIssue]=useState('');
  const [qqPendingCount,setQqPendingCount]=useState(0);
+ // Which persona text actually went up in the last QQ sync, and when.
+ const [qqPersonaSync,setQqPersonaSync]=useState<{syncedAt:number;summary:string}|null>(null);
+ useEffect(()=>{
+  if(!qqAiBinding){setQqPersonaSync(null);return;}
+  const refresh=()=>setQqPersonaSync(readQqPersonaSync(qqAiBinding));
+  refresh();
+  window.addEventListener('claudia-qq-persona-sync',refresh);
+  return()=>window.removeEventListener('claudia-qq-persona-sync',refresh);
+ },[qqAiBinding]);
  useEffect(()=>{
   const update=()=>{setQqSyncIssue(localStorage.getItem('claudia-qq-auto-sync-error:'+qqAiBinding)||localStorage.getItem('claudia-qq-auto-sync-error')||'');setQqPendingCount(Number(localStorage.getItem('claudia-qq-pending-count:'+qqAiBinding))||0);};
   update();window.addEventListener('claudia-qq-auto-sync-status',update);
@@ -136,6 +146,7 @@ export function WechatIntegrationSettings(){
   const conversation=await resolveQqLocalConversation(binding);
   if(!conversation||conversation.mode!=='daily'||conversation.worldId)throw Error('仅支持已绑定的日常聊天');
   await syncQqSnapshot(binding.id,conversation.id,true);
+  setQqPersonaSync(readQqPersonaSync(binding.id));
   setQqContextStatus('已同步角色设定、有效记忆与近期日常上下文');
  };
  const qqInheritApi=async()=>{
@@ -173,7 +184,11 @@ export function WechatIntegrationSettings(){
    const endpoint=qqChatEndpoint(config.baseUrl);
    if(!window.confirm('为当前 QQ 机器人单独授权「'+config.name+'」？将同步该角色有效上下文，并加密保存 API Key 到你自己的 Supabase。不会影响其他 QQ 机器人。'))return;
    await qqSync(binding);
-   await authorizeQqAi({bindingId:binding.id,systemPrompt:'严格遵循当前授权同步的角色有效上下文。',
+   // Store the character's actual persona as the cloud system prompt, not
+   // the old generic line — it is the fallback persona for snapshots
+   // synced before the explicit persona field existed.
+   const personaText=await (async()=>{try{const conversation=await resolveQqLocalConversation(binding);return conversation?(await loadQqPersonaForConversation(conversation.id)).text:'';}catch{return '';}})();
+   await authorizeQqAi({bindingId:binding.id,systemPrompt:personaText||'严格遵循当前授权同步的角色有效上下文。',
     model:config.model,endpoint,apiKey:credentials.apiKey});
    const verified=await getQqAiStatus(binding.id);
    if(!verified.enabled)throw Error('云端授权尚未生效，请查询授权状态，不要重新扫码');
@@ -195,7 +210,8 @@ export function WechatIntegrationSettings(){
    }else if(action==='authorize'){
     if(!window.confirm('将当前角色有效上下文同步到自己的 Supabase，并加密保存所选 API Key，授权 QQ 后台自动回复？'))return;
     await qqSync(binding);
-    await authorizeQqAi({bindingId:binding.id,systemPrompt:'严格遵循当前授权同步的角色有效上下文。',
+    const personaText=await (async()=>{try{const conversation=await resolveQqLocalConversation(binding);return conversation?(await loadQqPersonaForConversation(conversation.id)).text:'';}catch{return '';}})();
+    await authorizeQqAi({bindingId:binding.id,systemPrompt:personaText||'严格遵循当前授权同步的角色有效上下文。',
      model:qqAiModel,endpoint:qqChatEndpoint(qqAiEndpoint),apiKey:qqAiKey});
     setQqClosedContinuity(binding.id,true);
     setQqAiKey('');setQqAiStatus('已授权并启用');
@@ -538,6 +554,9 @@ export function WechatIntegrationSettings(){
     <button type="button" disabled={qqAiBusy||!qqAiBinding} onClick={()=>void qqAiAction('delete')}>删除 QQ AI 授权与密钥</button>
     <button type="button" disabled={qqAiBusy||!qqAiBinding} onClick={()=>void qqAiAction('delete-context')}>删除 QQ 云端上下文</button>
     {qqAiStatus&&<p role="status">{qqAiStatus}</p>}
+    {qqPersonaSync
+     ?<p role="status">最后同步人设：{qqPersonaSync.summary||'未填人设'}（{new Date(qqPersonaSync.syncedAt).toLocaleString()}）</p>
+     :<p>尚未同步过人设。改完人设后打开小手机会自动重新同步，也可以点「重新同步角色记忆」立即同步。</p>}
     {qqContextStatus&&<p role="status">{qqContextStatus}</p>}
     {qqPendingCount>0&&<p role="status">有 {qqPendingCount} 条 QQ 回复等待确认发送；其他消息继续同步，确认后自动补收。</p>}
     {qqSyncIssue&&<p role="alert">QQ 自动同步未完成：{qqSyncIssue}。已保留现有数据；可使用「重新同步角色记忆」恢复。</p>}

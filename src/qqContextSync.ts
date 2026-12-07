@@ -13,6 +13,19 @@ const cache=new Map<string,{generation:number;revision:string|null;messages:QqCo
 const running=new Map<string,Promise<void>>();
 // Keep lightweight acknowledged signatures even if a large snapshot body is evicted.
 const acknowledged=new Map<string,{generation:number;hash:string}>();
+
+export type QqPersonaSyncRecord={syncedAt:number;summary:string};
+function personaSyncKey(bindingId:string){return 'claudia-qq-persona-sync:'+bindingId;}
+/** Last successful QQ context sync for a binding: when, and which persona text went up. */
+export function readQqPersonaSync(bindingId:string):QqPersonaSyncRecord|null{
+ try{
+  const raw=localStorage.getItem(personaSyncKey(bindingId));
+  if(!raw)return null;
+  const parsed=JSON.parse(raw);
+  if(!parsed||typeof parsed.syncedAt!=='number'||typeof parsed.summary!=='string')return null;
+  return {syncedAt:parsed.syncedAt,summary:parsed.summary};
+ }catch{return null;}
+};
 /** Retry the same version after a lost acknowledgement; a conflict never overwrites the winner. */
 export function syncQqSnapshot(bindingId:string,conversationId:string,manual=false):Promise<void>{
  const key=readWechatCloudConfig()?.url+':'+bindingId+':'+conversationId;
@@ -46,6 +59,12 @@ export function syncQqSnapshot(bindingId:string,conversationId:string,manual=fal
   if(!response.ok||result.ok!==true||typeof result.revision!=='string')throw Error(response.status===409?'QQ 上下文版本冲突，旧版本未覆盖云端；请在 QQ 设置中手动同步确认':`QQ 上下文同步失败（HTTP ${response.status}，${typeof result.error==='string'?result.error:'invalid_response'}）`);
   cache.set(key,{generation:seen,revision:result.revision,messages:next.messages,data:next.data});
   acknowledged.set(key,{generation:seen,hash:snapshotHash});
+  // Remember which persona actually went up, and when — the QQ settings
+  // page shows this instead of a bare "已同步".
+  try{
+   localStorage.setItem(personaSyncKey(bindingId),JSON.stringify({syncedAt:Date.now(),summary:next.data.personaSummary??''}));
+   window.dispatchEvent(new CustomEvent('claudia-qq-persona-sync',{detail:{bindingId}}));
+  }catch{/* Sync itself succeeded; the display record is best-effort. */}
   while(cache.size>20)cache.delete(cache.keys().next().value!);
  })().finally(()=>running.delete(key));running.set(key,task);return task;
 }
