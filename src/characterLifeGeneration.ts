@@ -9,7 +9,7 @@ import { lifeSource, assertLifeSource } from './characterLifeSource';
 import { readCharacterLife, lifeKey, changeCharacterLife, archiveCompletedLifeEvents, appendLifeProgress, lifePrompt, assertLifeAffection, majorLifeEvent, type LifeEvent } from './characterLife';
 export const lifeInterval = 6 * 60 * 60 * 1000;
 export const affectionRule = '对玩家的感情底色保持喜欢、珍惜和在意；保留人设、嘴硬、嫉妒、欲望、复杂情绪，不强迫温柔、顺从、表白或和好。禁止厌恶、嫌弃、鄙视、后悔认识、想抛弃玩家或无故降低感情。不得决定玩家的言行、心理、同意或关系。';
-export async function runCharacterLife(owner: string, manual = false, now = Date.now(), admitted:()=>boolean=()=>true) {
+export async function runCharacterLife(owner: string, manual = false, now = Date.now(), admitted:()=>boolean=()=>true, catchup = false) {
     if(!admitted())return null;
     const token = crypto.randomUUID();
     // Move only completed events; archive and active state update commit atomically.
@@ -22,7 +22,7 @@ export async function runCharacterLife(owner: string, manual = false, now = Date
         if (!s.ordinaryAllowed && s.ordinaryAllowed !== undefined)
             return;
         if(!manual&&s.attempt?.status==='running'&&now-s.attempt.at>=180000){await changeCharacterLife(owner,state=>{state.attempt={...state.attempt!,status:'failed',at:now,error:'上次请求中断，状态待确认；可手动恢复或等待下一周期'}});return;}
-        if (!manual && (!s.enabled || s.attempt?.status === 'running' && now - s.attempt.at < 180000 || s.attempt?.status === 'failed' && now - s.attempt.at < lifeInterval || now - s.lastAdvancedAt < lifeInterval))
+        if (!manual && (!s.enabled || s.attempt?.status === 'running' && now - s.attempt.at < 180000 || !catchup && (s.attempt?.status === 'failed' && now - s.attempt.at < lifeInterval || now - s.lastAdvancedAt < lifeInterval)))
             return;
         if (s.attempt?.status === 'running' && now - s.attempt.at < 180000)
             return;

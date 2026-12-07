@@ -106,12 +106,19 @@ export async function scanProactiveMessages(admitted:()=>boolean=()=>true){
  scanBusy=true;
  try{
   const conversations=await db.conversations.toArray();
-  const ordered=conversations.slice(scanCursor%Math.max(1,conversations.length)).concat(conversations.slice(0,scanCursor%Math.max(1,conversations.length)));
-  for(const c of ordered){
-   if(!admitted())break;
+  // 打开补发按原定时间顺序：先算每人的到期时间，按到期先后发，一次只发最早到期的那一位。
+  const candidates:{c:Conversation;deadline:number}[]=[];
+  for(const c of conversations){
    if(!c.chatSettings?.proactiveEnabled||c.mode!=='daily'||c.worldId)continue;
    const character=await db.characters.get(c.characterId);
    if(!character||!isDailyFriend(character))continue;
+   const deadline=await proactiveDeadline(c);
+   if(deadline===null||deadline>Date.now())continue;
+   candidates.push({c,deadline});
+  }
+  candidates.sort((a,b)=>a.deadline-b.deadline||a.c.id.localeCompare(b.c.id));
+  for(const {c} of candidates){
+   if(!admitted())break;
    const latestUserAt=await latestProactiveUser(c);
    if(proactiveEligible(c,latestUserAt,Date.now())){scanCursor=conversations.findIndex(v=>v.id===c.id)+1;await sendProactiveMessage(c.id,false,undefined,admitted).catch(()=>{});break;}
   }

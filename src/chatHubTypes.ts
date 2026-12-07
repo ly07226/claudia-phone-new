@@ -1,12 +1,15 @@
 import type {SocialFailure} from './socialFailures';
 export type HubTab='chats'|'contacts'|'moments'|'settings';
 export interface SocialAuthor {kind:'user'|'character';id?:string;name:string;avatar?:string}
+/** 打开补发错峰（抄 Float 的 staggerOverduePosts）：首条补发 3 分钟后，之后每条间隔约 8 分钟。 */
+export const CATCHUP_SOCIAL_FIRST_DELAY_MS = 3 * 60 * 1000;
+export const CATCHUP_SOCIAL_SPACING_MS = 8 * 60 * 1000;
 export interface SocialReaction {token:string;status:'queued'|'running'|'done'|'failed'|'skipped';characterId?:string;reason?:'no-role'|'limit'|'busy'}
 export interface SocialComment {reaction?:SocialReaction;id:string;parentId?:string;author:SocialAuthor;text:string;createdAt:number}
 export interface SocialPost {reaction?:SocialReaction;id:string;author:SocialAuthor;text:string;images:string[];createdAt:number;liked:boolean;comments:SocialComment[]}
 export interface ChatHubData {
  version:1;tab:HubTab;cover?:string;posts:SocialPost[];
- draft:{text:string;images:string[]};auto:{enabled:boolean;hours:number;nextAt?:number;cursor:number};
+ draft:{text:string;images:string[]};auto:{enabled:boolean;hours:number;nextAt?:number;cursor:number;catchupPosts?:number;catchupNextAt?:number};
  job?:{token:string;characterId:string;kind:'post'|'comment'|'reply';postId?:string;parentId?:string;expiresAt:number;reactionToken?:string};
  failures?:SocialFailure[];
  error?:string;
@@ -22,7 +25,7 @@ export function validateChatHub(x:unknown):asserts x is ChatHubData {
  const author=(a:SocialAuthor)=>check(a&&['user','character'].includes(a.kind)&&text(a.name,100)&&(a.kind!=='character'||id(a.id))&&(a.avatar===undefined||id(a.avatar)));
  check(h&&h.version===1&&['chats','contacts','moments','settings'].includes(h.tab)&&Array.isArray(h.posts)&&h.posts.length<=1000);
  check(h.draft&&text(h.draft.text,3000)&&ids(h.draft.images,3));check(h.cover===undefined||id(h.cover));
- check(h.auto&&typeof h.auto.enabled==='boolean'&&Number.isInteger(h.auto.hours)&&h.auto.hours>=2&&h.auto.hours<=24&&time(h.auto.cursor)&&(h.auto.nextAt===undefined||time(h.auto.nextAt)));
+ check(h.auto&&typeof h.auto.enabled==='boolean'&&Number.isInteger(h.auto.hours)&&h.auto.hours>=2&&h.auto.hours<=24&&time(h.auto.cursor)&&(h.auto.nextAt===undefined||time(h.auto.nextAt))&&(h.auto.catchupPosts===undefined||Number.isInteger(h.auto.catchupPosts)&&h.auto.catchupPosts>=0&&h.auto.catchupPosts<=10)&&(h.auto.catchupNextAt===undefined||time(h.auto.catchupNextAt)));
  const reaction=(r:SocialReaction|undefined,kind:string)=>{if(r===undefined)return;check(kind==='user'&&r&&id(r.token)&&['queued','running','done','failed','skipped'].includes(r.status)&&(r.status==='skipped'||id(r.characterId))&&(r.characterId===undefined||id(r.characterId))&&(r.reason===undefined||['no-role','limit','busy'].includes(r.reason)));};
  const postIds=new Set<string>();for(const p of h.posts){check(p&&id(p.id)&&!postIds.has(p.id));postIds.add(p.id);author(p.author);reaction(p.reaction,p.author.kind);check(text(p.text,3000)&&ids(p.images,3)&&(p.text.trim()||p.images.length)&&time(p.createdAt)&&typeof p.liked==='boolean'&&Array.isArray(p.comments)&&p.comments.length<=300);const seen=new Set<string>();for(const c of p.comments){check(c&&id(c.id)&&!seen.has(c.id)&&text(c.text,1000)&&!!c.text.trim()&&time(c.createdAt)&&(c.parentId===undefined||seen.has(c.parentId)));author(c.author);reaction(c.reaction,c.author.kind);seen.add(c.id);}}
  if(h.job?.reactionToken)check(id(h.job.reactionToken)&&h.job.kind!=='post'&&h.posts.some(p=>(h.job!.kind==='comment'?p.id===h.job!.postId&&p.reaction?.token===h.job!.reactionToken:p.id===h.job!.postId&&p.comments.some(c=>c.id===h.job!.parentId&&c.reaction?.token===h.job!.reactionToken))));
