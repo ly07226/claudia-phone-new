@@ -57,16 +57,31 @@ import {
   resolveApi,
 } from "./chatService";
 const noVariants:MessageVariant[]=[];
+/** Let the browser paint the shell before IndexedDB work starts. Without a
+ * paint yield, iOS Safari batches the shell and the history read into one
+ * frozen frame and the tap looks dead for seconds. The timeout is only a
+ * fallback for environments where rAF never fires. */
+function nextPaint():Promise<void>{
+ return new Promise(resolve=>{
+  let done=false;
+  const finish=()=>{if(!done){done=true;resolve();}};
+  const timer=window.setTimeout(finish,100);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{window.clearTimeout(timer);finish();}));
+ });
+}
 export function Chat({ worldId }: { worldId?: string }) {
   const s = usePhone();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [openingChat,setOpeningChat]=useState(false);
+  // Mirrors openingChat for async guards: state alone is stale inside the
+  // liveQuery subscription and in-flight open() continuations.
+  const openingChatRef=useRef(false);
   // Only an already opted-in cloud device reports foreground chat presence.
   // No login prompt, no automatic anonymous signup for ordinary local chats.
   useEffect(()=>{
     const id=conversation?.id;
-    if(!id||!cloudConfigured()||!hasCloudIdentity())return;
+    if(!id||id.startsWith("pending:")||!cloudConfigured()||!hasCloudIdentity())return;
     let alive=true;
     const report=(visible:boolean)=>{
       if(!alive||!navigator.onLine)return;
@@ -516,6 +531,7 @@ export function Chat({ worldId }: { worldId?: string }) {
   async function open(id: string) {
     const navigation = ++taskSequence.current;
     setOpeningChat(true);
+    openingChatRef.current=true;
     lastHistoryScrollTop.current=null;
     setError("");
     appliedSnapshot.current=null;
@@ -526,6 +542,28 @@ export function Chat({ worldId }: { worldId?: string }) {
     setMessages([]);
     setBusy(false);setSavingMessage(false);pending.current=null;setReplyTo(null);
     setReplyPresentation(null);
+    // Show the conversation shell immediately from data already in memory.
+    // The list already knows the character and (for an existing chat) the
+    // conversation id, so entering must not wait for IndexedDB at all: the
+    // top bar, composer and loading hint paint first, and the history read
+    // starts only after that paint. Previously setConversation() only ran
+    // after two IndexedDB round trips, and the history read was fired from
+    // the same turn, so the tap looked dead for seconds while background
+    // sync/summary work contended for the same stores.
+    const character=characters.find(c=>c.id===id);
+    if(character){
+     const previewId=previews[id]?.conversationId;
+     const shell:Conversation={
+      id:previewId??`pending:${id}`,
+      scopeKey:JSON.stringify([id,worldId?"world":"daily",worldId||""]),
+      characterId:id,mode:worldId?"world":"daily",...(worldId?{worldId}:{}),
+      createdAt:Date.now(),updatedAt:Date.now(),
+     };
+     setConversation(shell);
+    }
+    // Let the shell paint before any IndexedDB read.
+    await nextPaint();
+    if (navigation !== taskSequence.current) return;
     try {
       if(!worldId){const current=await db.characters.get(id);if(!current||!isDailyFriend(current))throw Error("此日常好友已删除，请先处理好友申请。");}
       const c = await getConversation(id, worldId);
@@ -533,14 +571,17 @@ export function Chat({ worldId }: { worldId?: string }) {
       activeConversation.current = c.id;
       if(c.chatSettings?.proactiveUnreadAt)void db.conversations.update(c.id,{chatSettings:{...c.chatSettings,proactiveUnreadAt:undefined}});
       followBottom.current = true;
-      // Show the conversation shell immediately. History is a separate,
-      // bounded read and must not block navigation or API configuration.
+      // Replace the shell with the real conversation (same id for existing
+      // chats; a fresh id for a brand-new chat). History still waits for
+      // one more paint so the real shell is visible before the read starts.
       setConversation(c);
+      await nextPaint();
+      if (navigation !== taskSequence.current) return;
       void refresh(c.id, true).catch(error=>{
         if(navigation===taskSequence.current)
           setError(error instanceof Error?error.message:"读取最近聊天记录失败。");
       }).finally(()=>{
-        if(navigation===taskSequence.current)setOpeningChat(false);
+        if(navigation===taskSequence.current){setOpeningChat(false);openingChatRef.current=false;}
       });
       void resolveApi(c).catch(e=>{
         if(navigation===taskSequence.current)
@@ -549,6 +590,10 @@ export function Chat({ worldId }: { worldId?: string }) {
     } catch {
       if (navigation === taskSequence.current){
         setOpeningChat(false);
+        openingChatRef.current=false;
+        // The shell was already shown: go back to the list instead of
+        // leaving a dead chat view behind.
+        setConversation(null);
         setError("无法打开会话，请检查本地存储与角色关联。");
       }
     }
@@ -640,6 +685,9 @@ export function Chat({ worldId }: { worldId?: string }) {
     }
   }
   const send = (retry = false, origin: "automatic"|"manual" = "manual") => {
+    // The shell shows before the real conversation is loaded: never let a
+    // send start against the provisional shell conversation.
+    if(openingChat)return Promise.resolve();
     const flow=retry?origin:"ordinary";
     if(!retry)recordKeyboardDebug('send-start',{flow,inputFocused:document.activeElement===inputRef.current,idle:!busy,noPending:!pending.current});
     if(retry)recordKeyboardDebug('send-true',{flow,hasConversation:!!conversation,idle:!busy,noPending:!pending.current});
@@ -685,6 +733,7 @@ export function Chat({ worldId }: { worldId?: string }) {
   }
   function leaveConversation() {
     setOpeningChat(false);
+    openingChatRef.current=false;
     appliedSnapshot.current=null;
     pendingQuoteJump.current=null;
     readingAnchor.current=null;
@@ -855,7 +904,7 @@ export function Chat({ worldId }: { worldId?: string }) {
               </div>
             )}
             {!messages.length && (
-              <p className="hint">{openingChat?"正在读取最近聊天记录…":"这是一个独立会话。说一句话，开始新的交流。"}</p>
+              <p className="hint">{openingChat?`正在打开 ${displayName} 的聊天…`:"这是一个独立会话。说一句话，开始新的交流。"}</p>
             )}
             <div data-history-spacer="" aria-hidden="true" style={{height:historyWindow.top,padding:0,margin:0,border:0,flexShrink:0,pointerEvents:'none'}}/>
             {renderedMessages}
@@ -905,7 +954,7 @@ export function Chat({ worldId }: { worldId?: string }) {
                 aria-label="聊天消息"
                 placeholder="说点什么…"
                 enterKeyHint={conversation.chatSettings?.continuousSend ? "send" : undefined}
-                disabled={busy && !savingMessage}
+                disabled={openingChat || (busy && !savingMessage)}
                 onFocus={()=>setBottomPanel("none")}
                 onDraft={next=>{if(!busy && imageDraft.ids.length>0)imageDraft.caption(next);}}
                 onCompositionStart={()=>enterGuard.current.start()}
@@ -918,7 +967,7 @@ export function Chat({ worldId }: { worldId?: string }) {
               </div>
               <ChatDraftSend
                 draft={draft}
-                blocked={!busy && imageDraft.processing}
+                blocked={openingChat || (!busy && imageDraft.processing)}
                 hasImages={busy || imageDraft.ids.length>0}
                 className={`primary chat-send ${busy ? "is-cancel" : ""}`}
                 type={busy ? "button" : "submit"}
