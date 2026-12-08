@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {isolatedApp} from './backupBrowser';
-async function setup(page:Page){
+async function setup(page:Page,replyText='离线回复'){
 await isolatedApp(page,'disable-action-'+crypto.randomUUID());
 const ids=await page.evaluate(async()=>{
 const {db}=await import('/src/store.ts');
@@ -11,7 +11,7 @@ const {getConversation}=await import('/src/chatService.ts');
 return {a:(await getConversation('a')).id,b:(await getConversation('b')).id};
 });
 const requests:any[]=[];
-await page.route('https://disable-action.test/**',r=>{requests.push(r.request().postDataJSON());return r.fulfill({json:{candidates:[{content:{parts:[{text:'离线回复'}]},finishReason:'STOP'}]}});});
+await page.route('https://disable-action.test/**',r=>{requests.push(r.request().postDataJSON());return r.fulfill({json:{candidates:[{content:{parts:[{text:replyText}]},finishReason:'STOP'}]}});});
 const instruction=await page.evaluate(async()=>{const m=await import('/src/promptAssembler.ts');return m.DISABLE_ACTION_DESCRIPTION_INSTRUCTION;});
 return {ids,requests,instruction};
 }
@@ -37,6 +37,54 @@ expect(hits(t,instruction)).toBe(1);
 // 既有角色表达指引仍在，且禁用指令排在它之后（晚出现的指令优先）。
 expect(t).toContain('角色生成约束');
 expect(t.indexOf('角色生成约束')).toBeLessThan(t.indexOf(instruction));
+});
+
+test('禁用指令：明确要求对话不加引号，不用“台词”一词',async({page})=>{
+// 回归：旧指令写“只输出角色说出口的台词”，模型把“台词”理解成引语，
+// 每句话都包了“”。新指令改说“直接输出角色说的话”，并明确禁引号。
+const {instruction}=await setup(page);
+expect(instruction).toContain('直接输出角色说的话');
+expect(instruction).toContain('不要给对话加引号');
+expect(instruction).toContain('不要用“”或 "" 包裹对话');
+expect(instruction).toContain('不要在每句话前后加引号');
+expect(instruction).not.toContain('台词');
+expect(instruction).toContain('不要写动作');
+});
+
+test('stripWrappingQuotes：只去掉包住整段回复的成对引号',async({page})=>{
+await setup(page);
+const results=await page.evaluate(async()=>{
+const {stripWrappingQuotes}=await import('/src/chatService.ts');
+return {
+full:stripWrappingQuotes('“你好。”'),
+ascii:stripWrappingQuotes('"你好。"'),
+double:stripWrappingQuotes('““你好。””'),
+plain:stripWrappingQuotes('你好。'),
+mid:stripWrappingQuotes('他说：“你好。”，然后走了'),
+partial:stripWrappingQuotes('“你好。'),
+};
+});
+expect(results.full).toBe('你好。');
+expect(results.ascii).toBe('你好。');
+expect(results.double).toBe('你好。');
+expect(results.plain).toBe('你好。');
+expect(results.mid).toBe('他说：“你好。”，然后走了');
+expect(results.partial).toBe('“你好。');
+});
+
+async function lastAssistantContent(page:Page,id:string){return page.evaluate(async id=>{const {db}=await import('/src/store.ts');const rows=await db.messages.where('conversationId').equals(id).toArray();return rows.filter(m=>m.role==='assistant').at(-1)?.content;},id);}
+
+test('开关打开：模型回复包了引号，存进来的消息去掉引号',async({page})=>{
+const {ids}=await setup(page,'“离线回复”');
+await setSettings(page,ids.a,{disableActionDescription:true});
+await send(page,ids.a);
+expect(await lastAssistantContent(page,ids.a)).toBe('离线回复');
+});
+
+test('开关关闭：模型回复包了引号，存进来的消息保留引号',async({page})=>{
+const {ids}=await setup(page,'“离线回复”');
+await send(page,ids.a);
+expect(await lastAssistantContent(page,ids.a)).toBe('“离线回复”');
 });
 
 test('只作用于当前会话：另一会话不受影响',async({page})=>{

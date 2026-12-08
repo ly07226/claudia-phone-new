@@ -34,6 +34,20 @@ export function parseHeartVoice(raw:string){
  if(!text)return {text:'',heartVoice:undefined};
  return {text,heartVoice:voice?voice.slice(0,3000):undefined};
 }
+/** “禁用动作描写”打开时，模型仍可能把整段对话包进一对引号里
+ *  （旧指令写“台词”时每句都被包进“”）。只去掉首尾成对包裹整段
+ *  回复的引号（“”或 ""，可多层），不碰对话中间的引号，也不碰
+ *  开关关闭时的回复。 */
+const WRAPPING_QUOTE_PAIRS:[string,string][]=[['“','”'],['"','"']];
+export function stripWrappingQuotes(text:string){
+ let out=text.trim();
+ for(;;){
+  const pair=WRAPPING_QUOTE_PAIRS.find(([o,c])=>out.length>=2&&out.startsWith(o)&&out.endsWith(c));
+  if(!pair)break;
+  out=out.slice(pair[0].length,-pair[1].length).trim();
+ }
+ return out;
+}
 function assertConversationTarget(c:Conversation,characterId:string,worldId?:string){
   if(c.characterId!==characterId||c.mode!==(worldId?'world':'daily')||(c.worldId||'')!==(worldId||''))
     throw Error('会话与当前角色或聊天空间不匹配，未读取其他角色人设。');
@@ -248,6 +262,9 @@ async function generate(
     interruption=result.interruption;
     const parsed=options.continuation?{text:stripLeakedTimeMarkers(result.text),heartVoice:target?.heartVoice}:parseHeartVoice(result.text);
     parsed.text=stripLeakedTimeMarkers(parsed.text);
+    // “禁用动作描写”打开时，去掉模型包在整段回复外面的成对引号；
+    // 续接只是原文的后续片段，不动，避免误伤正在引用中的半句。
+    if(c.chatSettings?.disableActionDescription===true&&!options.continuation)parsed.text=stripWrappingQuotes(parsed.text);
     reply=options.continuation&&target?appendContinuation(target.content,parsed.text):parsed.text;
     const heartVoice=parsed.heartVoice;
     if(!reply.trim())throw Error('AI 本次未返回有效角色回复，已忽略不完整心声；可重试生成。');
