@@ -1,5 +1,5 @@
 import type { PresetConfig, Prompt, PromptOrderEntry } from "./promptTypes";
-import { createBuiltinPreset } from "./builtinChatPreset";
+import { BUILTIN_PRESET_VERSION, createBuiltinPreset } from "./builtinChatPreset";
 import { normalizePromptScopeTags } from "./promptTags";
 import { readPresetsCache, writePresetsCache, writePresetsCacheAsync } from "./chatPresetPersistence";
 
@@ -70,6 +70,66 @@ function collectCustomAppPromptOrder(
     return entries;
 }
 
+/** 出厂新增的内置条目：只把老副本里缺失的条目按出厂位置补进来。
+ *  绝不改动用户已有的条目、开关和顺序，也不重写任何正文——
+ *  只靠 builtInVersion 判断是否需要补，补完后把版本号写到出厂版本。 */
+function upgradeBuiltinPreset(existing: PresetConfig): boolean {
+    const factory = createBuiltinPreset();
+    const have = new Set(existing.prompts.map(p => p.identifier));
+    const missing = factory.prompts.filter(p => !have.has(p.identifier));
+    if (missing.length === 0) {
+        if ((existing.builtInVersion ?? 0) >= BUILTIN_PRESET_VERSION) return false;
+        existing.builtInVersion = BUILTIN_PRESET_VERSION;
+        return true;
+    }
+    const factoryOrder = factory.prompt_order ?? [];
+    const order = [...(existing.prompt_order ?? [])];
+    for (const prompt of missing) {
+        existing.prompts.push(prompt);
+        const factoryIdx = factoryOrder.findIndex(e => e.identifier === prompt.identifier);
+        let at = order.length;
+        for (let i = 0; i < order.length; i++) {
+            const idx = factoryOrder.findIndex(e => e.identifier === order[i].identifier);
+            if (idx > factoryIdx) { at = i; break; }
+        }
+        order.splice(at, 0, { identifier: prompt.identifier, enabled: prompt.enabled !== false });
+    }
+    existing.prompt_order = order;
+    existing.builtInVersion = BUILTIN_PRESET_VERSION;
+    return true;
+}
+
+
+// --- Presets ──────────────────────────────────────────
+
+export function loadPresets(persist = true): PresetConfig[] {
+    if (typeof window === "undefined") return [];
+    try {
+        const cachedPresets = readPresetsCache();
+        const presets: PresetConfig[] = cachedPresets.map(stripDeprecatedPresetFields);
+        let shouldPersistCleanup = JSON.stringify(cachedPresets) !== JSON.stringify(presets);
+
+        // Add defaults only when absent. A version bump never authorizes overwriting user Marker choices:
+        // it only appends factory entries the local copy has never seen, at their factory position.
+        const existingBuiltin = presets.find(p => p.builtIn);
+        if (!existingBuiltin) {
+            const builtin = createBuiltinPreset();
+            presets.unshift(builtin);
+            if(persist)savePresets(presets);
+            shouldPersistCleanup = false;
+        } else {
+            if (upgradeBuiltinPreset(existingBuiltin)) shouldPersistCleanup = true;
+            if (shouldPersistCleanup) {
+                if(persist)savePresets(presets);
+            }
+        }
+
+        return presets;
+    } catch {
+        throw new Error('预设读取失败，原配置未覆盖；请检查本地存储。');
+    }
+}
+
 function preserveCustomAppPresetPrompts(fresh: PresetConfig, previous: PresetConfig | null | undefined): PresetConfig {
     const customPrompts = collectCustomAppPresetPrompts(previous);
     if (!previous || customPrompts.length === 0) return fresh;
@@ -98,32 +158,6 @@ function preserveCustomAppPresetPrompts(fresh: PresetConfig, previous: PresetCon
     };
 }
 
-
-// --- Presets ──────────────────────────────────────────
-
-export function loadPresets(persist = true): PresetConfig[] {
-    if (typeof window === "undefined") return [];
-    try {
-        const cachedPresets = readPresetsCache();
-        const presets: PresetConfig[] = cachedPresets.map(stripDeprecatedPresetFields);
-        let shouldPersistCleanup = JSON.stringify(cachedPresets) !== JSON.stringify(presets);
-
-        // Add defaults only when absent. A version bump never authorizes overwriting user Marker choices.
-        const existingBuiltin = presets.find(p => p.builtIn);
-        if (!existingBuiltin) {
-            const builtin = createBuiltinPreset();
-            presets.unshift(builtin);
-            if(persist)savePresets(presets);
-            shouldPersistCleanup = false;
-        } else if (shouldPersistCleanup) {
-            if(persist)savePresets(presets);
-        }
-
-        return presets;
-    } catch {
-        throw new Error('预设读取失败，原配置未覆盖；请检查本地存储。');
-    }
-}
 
 /** Reset the built-in preset to factory defaults. */
 export function resetBuiltinPreset(): void {
