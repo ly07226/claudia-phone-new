@@ -17,7 +17,7 @@ test('角色生成约束进入日常和世界提示词且不污染角色卡',asy
   return {d,w};
  });
  for(const s of [result.d,result.w]){
-  expect(s).toContain('不得直接照搬、拼接或仅替换近义词');
+  expect(s).toContain('人设里的具体细节可以在当前互动确实相关时自然地用进回复');
   expect(s).toContain('不得擅自补写资料和当前剧情没有确立的具体事实');
   expect(s).toContain('优先回应用户当前输入');
   expect(s).toContain('反重复只约束无必要的表达频率');
