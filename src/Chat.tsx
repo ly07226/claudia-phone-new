@@ -40,6 +40,8 @@ import { ConversationLayoutDebug } from "./ConversationLayoutDebug";
 import { keyboardDebugEnabled, recordKeyboardDebug } from "./keyboardDebug";
 import { activeMessages } from "./messagePath";
 import { readTimelineDisplayPage } from "./timelines";
+import { cachedTimelinePrefix } from "./timelineReadCache";
+import { beginChatOpen } from "./chatOpenGate";
 import {
   cancelGeneration,
   invalidateGeneration,
@@ -57,8 +59,8 @@ import {
   resolveApi,
 } from "./chatService";
 const noVariants:MessageVariant[]=[];
-/** Let the browser paint the shell before IndexedDB work starts. Without a
- * paint yield, iOS Safari batches the shell and the history read into one
+/** Let the browser paint the chat view before IndexedDB work starts. Without a
+ * paint yield, iOS Safari batches the view and the history read into one
  * frozen frame and the tap looks dead for seconds. The timeout is only a
  * fallback for environments where rAF never fires. */
 function nextPaint():Promise<void>{
@@ -530,6 +532,18 @@ export function Chat({ worldId }: { worldId?: string }) {
   }, [feedback]);
   async function open(id: string) {
     const navigation = ++taskSequence.current;
+    // Hold the chat-open gate from the tap until the first full history
+    // paint settles: no background sync/summary/scheduler work may start
+    // while the user waits for their messages, and in-flight automation
+    // stops at its next checkpoint. Released on every exit path below.
+    const releaseGate = beginChatOpen();
+    const finishOpening = () => {
+      if (navigation === taskSequence.current) {
+        setOpeningChat(false);
+        openingChatRef.current = false;
+      }
+      releaseGate();
+    };
     setOpeningChat(true);
     openingChatRef.current=true;
     lastHistoryScrollTop.current=null;
@@ -542,60 +556,66 @@ export function Chat({ worldId }: { worldId?: string }) {
     setMessages([]);
     setBusy(false);setSavingMessage(false);pending.current=null;setReplyTo(null);
     setReplyPresentation(null);
-    // Show the conversation shell immediately from data already in memory.
+    // Enter the real chat view immediately from data already in memory.
     // The list already knows the character and (for an existing chat) the
-    // conversation id, so entering must not wait for IndexedDB at all: the
-    // top bar, composer and loading hint paint first, and the history read
-    // starts only after that paint. Previously setConversation() only ran
-    // after two IndexedDB round trips, and the history read was fired from
-    // the same turn, so the tap looked dead for seconds while background
-    // sync/summary work contended for the same stores.
+    // conversation id, and the verified timeline cache may already hold
+    // this conversation's newest rows, so the first paint is the normal
+    // chat interface — header, background, composer and real messages —
+    // never a blank shell with an "opening" notice. Entering must not wait
+    // for IndexedDB at all.
     const character=characters.find(c=>c.id===id);
     if(character){
      const previewId=previews[id]?.conversationId;
-     const shell:Conversation={
+     const conversation:Conversation={
       id:previewId??`pending:${id}`,
       scopeKey:JSON.stringify([id,worldId?"world":"daily",worldId||""]),
       characterId:id,mode:worldId?"world":"daily",...(worldId?{worldId}:{}),
       createdAt:Date.now(),updatedAt:Date.now(),
      };
-     setConversation(shell);
+     setConversation(conversation);
+     const cached=previewId?cachedTimelinePrefix(previewId):undefined;
+     if(cached)setMessages(cached.nodes.slice(-36).map(n=>({...n.message,archived:false})));
     }
-    // Let the shell paint before any IndexedDB read.
+    // Let the real view paint before any IndexedDB read.
     await nextPaint();
-    if (navigation !== taskSequence.current) return;
+    if (navigation !== taskSequence.current) { releaseGate(); return; }
     try {
       if(!worldId){const current=await db.characters.get(id);if(!current||!isDailyFriend(current))throw Error("此日常好友已删除，请先处理好友申请。");}
       const c = await getConversation(id, worldId);
-      if (navigation !== taskSequence.current) return;
+      if (navigation !== taskSequence.current) { releaseGate(); return; }
       activeConversation.current = c.id;
       if(c.chatSettings?.proactiveUnreadAt)void db.conversations.update(c.id,{chatSettings:{...c.chatSettings,proactiveUnreadAt:undefined}});
       followBottom.current = true;
-      // Replace the shell with the real conversation (same id for existing
-      // chats; a fresh id for a brand-new chat). History still waits for
-      // one more paint so the real shell is visible before the read starts.
       setConversation(c);
-      await nextPaint();
-      if (navigation !== taskSequence.current) return;
+      // First history paint: only the newest 12 rows, so the first bubbles
+      // appear after a fraction of the full 36-row read. The full page
+      // follows from refresh() below; nothing is skipped, only staged.
+      try {
+        const first = await readTimelineDisplayPage(c.id, 12);
+        if (navigation === taskSequence.current && first.rows.length) {
+          setMessages(first.rows);
+          await nextPaint();
+        }
+      } catch {
+        // refresh() below reports the failure; the staged read is best-effort.
+      }
+      if (navigation !== taskSequence.current) { releaseGate(); return; }
       void refresh(c.id, true).catch(error=>{
         if(navigation===taskSequence.current)
           setError(error instanceof Error?error.message:"读取最近聊天记录失败。");
-      }).finally(()=>{
-        if(navigation===taskSequence.current){setOpeningChat(false);openingChatRef.current=false;}
-      });
+      }).finally(finishOpening);
       void resolveApi(c).catch(e=>{
         if(navigation===taskSequence.current)
           setError(e instanceof Error?e.message:"无法读取 API。");
       });
     } catch {
       if (navigation === taskSequence.current){
-        setOpeningChat(false);
-        openingChatRef.current=false;
-        // The shell was already shown: go back to the list instead of
+        // The real view was already shown: go back to the list instead of
         // leaving a dead chat view behind.
         setConversation(null);
         setError("无法打开会话，请检查本地存储与角色关联。");
       }
+      finishOpening();
     }
   }
   async function runGeneration(
@@ -685,8 +705,8 @@ export function Chat({ worldId }: { worldId?: string }) {
     }
   }
   const send = (retry = false, origin: "automatic"|"manual" = "manual") => {
-    // The shell shows before the real conversation is loaded: never let a
-    // send start against the provisional shell conversation.
+    // The conversation is set from memory before the real record is
+    // confirmed: never let a send start against the provisional conversation.
     if(openingChat)return Promise.resolve();
     const flow=retry?origin:"ordinary";
     if(!retry)recordKeyboardDebug('send-start',{flow,inputFocused:document.activeElement===inputRef.current,idle:!busy,noPending:!pending.current});
@@ -853,7 +873,7 @@ export function Chat({ worldId }: { worldId?: string }) {
       {!conversation && worldId && <p className="chat-world-caption">世界聊天 · {world?.name || "世界不存在"}</p>}
       {!conversation ? (
         <>
-{openingChat&&<p role="status" className="chat-loading-status">正在读取最近聊天记录…</p>}{listContent}        </>
+{listContent}        </>
       ) : (
         <>
           <div className="chat-view" hidden={management}>
@@ -903,8 +923,8 @@ export function Chat({ worldId }: { worldId?: string }) {
                 </button>
               </div>
             )}
-            {!messages.length && (
-              <p className="hint">{openingChat?`正在打开 ${displayName} 的聊天…`:"这是一个独立会话。说一句话，开始新的交流。"}</p>
+            {!messages.length && !openingChat && (
+              <p className="hint">这是一个独立会话。说一句话，开始新的交流。</p>
             )}
             <div data-history-spacer="" aria-hidden="true" style={{height:historyWindow.top,padding:0,margin:0,border:0,flexShrink:0,pointerEvents:'none'}}/>
             {renderedMessages}

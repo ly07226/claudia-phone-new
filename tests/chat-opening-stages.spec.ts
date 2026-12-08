@@ -10,50 +10,50 @@ for(const count of [1000,5000,10000])for(const format of ['timeline','legacy','l
  await page.reload();await page.waitForFunction(async()=>{const {usePhone}=await import('/src/store.ts'),{useSpaces}=await import('/src/spaces.ts');return usePhone.getState().ready&&useSpaces.getState().booted&&!useSpaces.getState().transitioning;});
  await page.getByRole('button',{name:'聊天',exact:true}).click();await expect(page.locator('.chat-list-row')).toHaveCount(1);
  await page.evaluate(async()=>{
-  const p:any={started:0,shellMs:null,messagesMs:null,reads:[],reactDurations:[],timeline:[]};(window as any).__opening=p;
+  const p:any={started:0,viewMs:null,messagesMs:null,reads:[],reactDurations:[],timeline:[],sawOpeningText:false};(window as any).__opening=p;
   const observe=(proto:any,method:string)=>{const old=proto[method];if(typeof old!=='function')return;proto[method]=function(...args:any[]){const active=!!p.started&&!p.finished,at=performance.now(),request=old.apply(this,args);if(active){const row={store:this.objectStore?.name??this.name,method,firstMs:null as number|null,lastMs:0,events:0,rows:0};p.reads.push(row);request.addEventListener('success',()=>{if(p.finished)return;const value=request.result;row.rows+=Array.isArray(value)?value.length:value===undefined||value===null?0:1;const elapsed=performance.now()-at;row.firstMs??=elapsed;row.lastMs=elapsed;row.events++;});}return request;};};
   for(const proto of [IDBObjectStore.prototype,IDBIndex.prototype])for(const method of ['get','getAll','getAllKeys','openCursor','openKeyCursor','count'])observe(proto,method);
   (await import('/src/chatReadPerformance.ts')).observeChatReadPerformance(sample=>{if(p.started)p.timeline.push(sample);});
   document.addEventListener('pointerdown',e=>{if((e.target as Element).closest('.chat-list-row'))p.started=performance.now();},{capture:true});
-  const observer=new MutationObserver(()=>{if(!p.started)return;const elapsed=performance.now()-p.started;if(document.querySelector('.chat-history'))p.shellMs??=elapsed;if(document.querySelector('.chat-bubble[data-message-id]')){p.messagesMs??=elapsed;p.finished=true;}});observer.observe(document.body,{subtree:true,childList:true});
+  const observer=new MutationObserver(()=>{if(!p.started)return;const elapsed=performance.now()-p.started;if(document.body.textContent?.includes('正在打开'))p.sawOpeningText=true;if(document.querySelector('.chat-history'))p.viewMs??=elapsed;const bubbles=document.querySelectorAll('.chat-bubble[data-message-id]');if(bubbles.length){p.messagesMs??=elapsed;if(bubbles.length>=36)p.finished=true;}});observer.observe(document.body,{subtree:true,childList:true});
  });
  const cdp=await page.context().newCDPSession(page);await cdp.send('Performance.enable');const beforeCPU=await cdp.send('Performance.getMetrics');
  await page.locator('.chat-list-row').click();await expect(page.locator('.chat-bubble').last()).toHaveAttribute('data-message-id',format==='legacy-ties'?'m'+Array.from({length:count},(_,i)=>i).map(String).sort((a,b)=>('m'+a)<('m'+b)?-1:('m'+a)>('m'+b)?1:0).at(-1):'m'+(count-1));
+ // The first bubbles come from the staged 12-row read; wait for the full
+ // 36-row page before sampling metrics, or the 36-row sample is not in yet.
+ await expect(page.locator('.chat-bubble')).toHaveCount(36);
  const afterCPU=await cdp.send('Performance.getMetrics');const cpuKeys=['TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration'];const mainThread=Object.fromEntries(cpuKeys.map(key=>[key+'Ms',1000*((afterCPU.metrics.find(m=>m.name===key)?.value??0)-(beforeCPU.metrics.find(m=>m.name===key)?.value??0))]));await cdp.detach();
  const metrics=await page.evaluate(()=>{const p=(window as any).__opening;return {...p,reactRenderMs:p.reactDurations.reduce((a:number,b:number)=>a+b,0),readCalls:p.reads.length,cursorEvents:p.reads.reduce((a:number,b:any)=>a+b.events,0)};});
  console.log('OPENING_STAGES',JSON.stringify({count,format,...metrics,mainThread}));await info.attach('opening-stages',{body:JSON.stringify({count,format,...metrics,mainThread}),contentType:'application/json'});
- expect(metrics.reads.filter((r:any)=>r.store==='pathNodes').reduce((sum:number,r:any)=>sum+r.rows,0)).toBeLessThanOrEqual(100);expect(metrics.shellMs).not.toBeNull();expect(metrics.messagesMs).not.toBeNull();expect(metrics.timeline.some((s:any)=>s.rows===36)).toBe(true);expect(await page.locator('.chat-message-row').count()).toBeLessThanOrEqual(60);
+ expect(metrics.reads.filter((r:any)=>r.store==='pathNodes').reduce((sum:number,r:any)=>sum+r.rows,0)).toBeLessThanOrEqual(100);expect(metrics.viewMs).not.toBeNull();expect(metrics.messagesMs).not.toBeNull();expect(metrics.sawOpeningText).toBe(false);expect(metrics.timeline.some((s:any)=>s.rows===36)).toBe(true);expect(await page.locator('.chat-message-row').count()).toBeLessThanOrEqual(60);
 });
-test('点列表项先画聊天壳、再补消息：壳里有角色名，历史读在壳之后才开始',async({page})=>{
+test('点列表项直接进真实聊天：先有消息有背景，没有空白壳子和正在打开提示',async({page})=>{
  test.setTimeout(180000);
  const id=await seedPerformance(page,5000);
  await page.reload();await page.waitForFunction(async()=>{const {usePhone}=await import('/src/store.ts'),{useSpaces}=await import('/src/spaces.ts');return usePhone.getState().ready&&useSpaces.getState().booted&&!useSpaces.getState().transitioning;});
  await page.getByRole('button',{name:'聊天',exact:true}).click();await expect(page.locator('.chat-list-row')).toHaveCount(1);
  await page.evaluate(async()=>{
-  const p:any={started:0,shellMs:null,messagesMs:null,reads:[]};(window as any).__opening=p;
-  const observe=(proto:any,method:string)=>{const old=proto[method];if(typeof old!=='function')return;proto[method]=function(...args:any[]){const active=!!p.started&&!p.finished,at=performance.now(),request=old.apply(this,args);if(active){const row={store:this.objectStore?.name??this.name,method,at,firstMs:null as number|null,lastMs:0,events:0,rows:0};p.reads.push(row);request.addEventListener('success',()=>{if(p.finished)return;const value=request.result;row.rows+=Array.isArray(value)?value.length:value===undefined||value===null?0:1;const elapsed=performance.now()-at;row.firstMs??=elapsed;row.lastMs=elapsed;row.events++;});}return request;};};
-  for(const proto of [IDBObjectStore.prototype,IDBIndex.prototype])for(const method of ['get','getAll','getAllKeys','openCursor','openKeyCursor','count'])observe(proto,method);
+  const p:any={started:0,viewMs:null,firstBubbleMs:null,fullMs:null,reads:[],sawOpeningText:false,sawLoadingStatus:false};(window as any).__opening=p;
   document.addEventListener('pointerdown',e=>{if((e.target as Element).closest('.chat-list-row'))p.started=performance.now();},{capture:true});
-  const observer=new MutationObserver(()=>{if(!p.started)return;const elapsed=performance.now()-p.started;if(document.querySelector('.chat-history'))p.shellMs??=elapsed;if(document.querySelector('.chat-bubble[data-message-id]')){p.messagesMs??=elapsed;p.finished=true;}});observer.observe(document.body,{subtree:true,childList:true});
+  const observer=new MutationObserver(()=>{if(!p.started)return;const elapsed=performance.now()-p.started;if(document.body.textContent?.includes('正在打开'))p.sawOpeningText=true;if(document.querySelector('.chat-loading-status'))p.sawLoadingStatus=true;if(document.querySelector('.chat-history'))p.viewMs??=elapsed;const bubbles=document.querySelectorAll('.chat-bubble[data-message-id]');if(bubbles.length){p.firstBubbleMs??=elapsed;if(bubbles.length>=36){p.fullMs??=elapsed;}}});observer.observe(document.body,{subtree:true,childList:true});
  });
  await page.locator('.chat-list-row').click();
- // The shell (nav with the character name) must appear before any bubble,
- // and no IndexedDB read for the open may have started before the shell.
+ // The first paint is the normal chat interface with real messages, not a
+ // blank shell: nav with the character name, history with bubbles, and no
+ // "opening" notice or loading line at any point.
  await expect(page.locator('.chat-nav-title')).toHaveText('性能角色');
  await expect(page.locator('.chat-bubble').last()).toHaveAttribute('data-message-id','m4999');
+ await expect(page.locator('.chat-bubble')).toHaveCount(36);
  const metrics=await page.evaluate(()=>{const p=(window as any).__opening;return {...p};});
- console.log('OPENING_SHELL_FIRST',JSON.stringify({shellMs:metrics.shellMs,messagesMs:metrics.messagesMs,readCalls:metrics.reads.length,preShell:metrics.reads.filter((r:any)=>r.at<metrics.started+metrics.shellMs).map((r:any)=>r.store+':'+r.method)}));
- expect(metrics.shellMs).not.toBeNull();
- expect(metrics.messagesMs).not.toBeNull();
- expect(metrics.shellMs).toBeLessThan(metrics.messagesMs);
- const shellAt=metrics.started+metrics.shellMs;
- // The shell must paint before any history-store read starts: the tap used
- // to wait for the character/conversation lookups and the history read to
- // be issued before anything painted. (The lookups themselves are cheap
- // indexed reads; the history read plus background contention is what
- // froze the list for seconds on device.)
- const historyStores=new Set(['pathNodes','messages','timelines','messageVariants','chatBodies']);
- expect(metrics.reads.filter((r:any)=>historyStores.has(r.store)&&r.at<shellAt)).toEqual([]);
+ console.log('OPENING_INSTANT',JSON.stringify({viewMs:metrics.viewMs,firstBubbleMs:metrics.firstBubbleMs,fullMs:metrics.fullMs,sawOpeningText:metrics.sawOpeningText,sawLoadingStatus:metrics.sawLoadingStatus}));
+ expect(metrics.viewMs).not.toBeNull();
+ expect(metrics.firstBubbleMs).not.toBeNull();
+ expect(metrics.fullMs).not.toBeNull();
+ expect(metrics.sawOpeningText).toBe(false);
+ expect(metrics.sawLoadingStatus).toBe(false);
+ // First bubbles must appear well before the full page: the staged 12-row
+ // read exists precisely so the user sees messages instead of an empty view.
+ expect(metrics.firstBubbleMs).toBeLessThan(metrics.fullMs);
  expect(await page.locator('.chat-message-row').count()).toBeLessThanOrEqual(60);
 });
 test('旧版同时间消息的分页顺序必须与真实生成路径一致',async({page})=>{

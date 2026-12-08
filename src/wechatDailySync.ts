@@ -3,6 +3,7 @@
  * a binding and the UI has confirmed the target daily conversation.
  */
 import {db} from './store';
+import {isChatOpening} from './chatOpenGate';
 import {fetchWechatSyncPage} from './wechatSyncClient';
 import {mergeWechatDailyPage} from './wechatDailyMerge';
 
@@ -13,6 +14,9 @@ export async function syncWechatDailyConversation(
    throw Error('同步批次数无效。');
  let total=0;
  for(let i=0;i<maxPages;i++){
+  // Stop between pages if the user opens a chat: the persisted nextSeq
+  // cursor is where the next reconcile resumes.
+  if(isChatOpening())break;
   const c=await db.conversations.get(conversationId);
   if(!c||c.mode!=='daily'||!!c.worldId||c.characterId!==characterId)
    throw Error('微信同步目标不是当前日常会话。');

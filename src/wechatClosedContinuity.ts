@@ -3,6 +3,7 @@
  * Only bindings explicitly opted in on this device are touched.
  */
 import {db} from './store';
+import {isChatOpening} from './chatOpenGate';
 import {listWechatCloudBindings} from './wechatCloudIdentity';
 import {syncWechatDailyConversation} from './wechatDailySync';
 import {syncWechatEffectiveContext} from './wechatContextSync';
@@ -19,6 +20,9 @@ let pending:Promise<void>|null=null;
 export function reconcileWechatAfterReopen():Promise<void>{
  if(pending)return pending;
  pending=(async()=>{
+  // Same chat-open rule as QQ: do not start mid-open, stop between
+  // bindings if an open begins. The 8s reconciler retries.
+  if(isChatOpening())return;
   if(!readWechatCloudConfig()||document.visibilityState!=='visible')return;
   // Avoid cloud auth, identity creation, and network traffic until explicitly opted in.
   const optedIn=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))
@@ -26,6 +30,7 @@ export function reconcileWechatAfterReopen():Promise<void>{
   if(!optedIn)return;
   const bindings=await listWechatCloudBindings();
   for(const binding of bindings){
+   if(isChatOpening())break;
    if(!getWechatClosedContinuity(binding.id)||binding.status!=='connected')continue;
    const conversation=await db.conversations.get(binding.conversation_id);
    if(!conversation||conversation.mode!=='daily'||conversation.worldId||

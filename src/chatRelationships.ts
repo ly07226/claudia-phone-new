@@ -44,18 +44,33 @@ export async function deleteDailyFriend(conversationId: string, now = Date.now()
     await db.conversations.update(c.id, {sendingToken: undefined, sendingUntil: undefined});
   });
 }
-/** Called on entering the daily list. Atomic state transition also deduplicates tabs/StrictMode. */
+/** Called on entering the daily list. Atomic state transition also deduplicates tabs/StrictMode.
+ * The eligibility scan is read-only and runs outside any transaction, so it
+ * can never block a chat open: a single read-write transaction across the
+ * six timeline tables used to hold the write lock for the whole scan (each
+ * candidate materializes its full history), and an open tapped mid-scan
+ * queued its history read behind it. Only the confirmed updates take a
+ * short write transaction, scoped to the characters table alone, so the
+ * timeline tables stay free for the history read. */
 export async function checkDailyFriendApplications(now = Date.now()) {
-  return db.transaction("rw", [db.characters, db.conversations, db.messages, db.messageVariants, db.timelines, db.pathNodes], async () => {
-    const candidates = (await db.characters.toArray()).filter(c => canReapply(c, now));
+  const candidates = (await db.characters.toArray()).filter(c => canReapply(c, now));
+  const qualifying: Character[] = [];
+  for (const character of candidates) {
+    const scopeKey = JSON.stringify([character.id, "daily", ""]);
+    const c = await db.conversations.where("scopeKey").equals(scopeKey).first();
+    if (!c || c.mode !== "daily" || c.worldId || c.characterId !== character.id) continue;
+    const rows = await searchableMessages(c.id);
+    if (!rows.some(m => m.role === "user" && m.content.trim()) || !rows.some(m => m.role === "assistant" && m.content.trim())) continue;
+    qualifying.push(character);
+  }
+  if (!qualifying.length) return 0;
+  return db.transaction("rw", db.characters, async () => {
     let created = 0;
-    for (const character of candidates) {
-      const scopeKey = JSON.stringify([character.id, "daily", ""]);
-      const c = await db.conversations.where("scopeKey").equals(scopeKey).first();
-      if (!c || c.mode !== "daily" || c.worldId || c.characterId !== character.id) continue;
-      const rows = await searchableMessages(c.id);
-      if (!rows.some(m => m.role === "user" && m.content.trim()) || !rows.some(m => m.role === "assistant" && m.content.trim())) continue;
-      const f = character.dailyFriendship!;
+    for (const character of qualifying) {
+      // Re-check inside the write lock: another tab may have resolved it.
+      const current = await db.characters.get(character.id);
+      if (!current || !canReapply(current, now)) continue;
+      const f = current.dailyFriendship!;
       await db.characters.update(character.id, {dailyFriendship: {...f, status: "pending", application: {
         id: crypto.randomUUID(), deletionId: f.deletion!.id, createdAt: now,
         reason: "希望重新建立联系，继续之前的对话。", source: "local-rule",

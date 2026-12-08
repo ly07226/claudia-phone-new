@@ -2,6 +2,7 @@
  * execution while iOS closes the PWA; no cloud identity creation without opt-in.
  */
 import {db} from './store';
+import {isChatOpening} from './chatOpenGate';
 import {listQqCloudBindings,newestQqBinding} from './qqQrLogin';
 import {syncQqDailyConversation,resolveQqLocalConversation} from './qqDailySync';
 import {syncQqSnapshot} from './qqContextSync';
@@ -44,6 +45,10 @@ async function bootstrapExistingAuthorization(){
 export function reconcileQqAfterReopen():Promise<void>{
  if(pending)return pending;
  pending=(async()=>{
+  // A chat open owns the history read: do not start a backfill mid-open,
+  // and stop between characters if an open begins while one is running.
+  // The 8s reconciler retries; per-page checkpoints keep partial progress.
+  if(isChatOpening())return;
   if(!readWechatCloudConfig()||document.visibilityState!=='visible'||!navigator.onLine)return;
   await bootstrapExistingAuthorization();
   const bindings=await listQqCloudBindings();
@@ -51,6 +56,7 @@ export function reconcileQqAfterReopen():Promise<void>{
   const characterIds=new Set(bindings.filter(b=>b.status==='connected').map(b=>b.character_id));
   const errors:string[]=[];
   for(const characterId of characterIds){
+   if(isChatOpening())break;
    const candidates=bindings.filter(b=>b.status==='connected'&&b.character_id===characterId);
    // Only the most recently messaged binding is eligible, even if an older one is confirmed.
    const binding=newestQqBinding(candidates);
@@ -66,8 +72,10 @@ export function reconcileQqAfterReopen():Promise<void>{
     const backfillKey='claudia-qq-auto-backfill:'+binding.id+':'+conversation.id;
     const needsBackfill=matched&&localStorage.getItem(backfillKey)!=='done';
     const added=await syncQqDailyConversation(conversation.id,binding.id,needsBackfill);
-    if(needsBackfill)localStorage.setItem(backfillKey,'done');
-    if(getQqClosedContinuity(binding.id))await syncQqSnapshot(binding.id,conversation.id);
+    // A gate-interrupted backfill keeps its page checkpoint; only mark the
+    // one-time backfill done when it actually ran to the end.
+    if(needsBackfill&&!isChatOpening())localStorage.setItem(backfillKey,'done');
+    if(!isChatOpening()&&getQqClosedContinuity(binding.id))await syncQqSnapshot(binding.id,conversation.id);
     localStorage.removeItem('claudia-qq-auto-sync-error:'+binding.id);
     window.dispatchEvent(new CustomEvent('claudia-qq-auto-sync-status',{detail:{status:'ok',bindingId:binding.id,added}}));
    }catch(e){

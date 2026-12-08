@@ -1,4 +1,5 @@
 import {acquireAutomationScheduler} from './automationSchedulerLease';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {enqueueCoreMemory} from './memoryCoreBuilder';
 import {getMemoryScope} from './memoryStore';
 import {db} from './store';
@@ -19,13 +20,21 @@ function startScheduler(){
     if(stopped||document.hidden||!navigator.onLine)break;
     if(!c.memorySummary?.enabled)continue;
     // Never block normal chat or wait for a remote request in this scan.
-    await tryAutoSummary(c.id,()=>!stopped).catch(()=>{});
-    if((c.memorySummary?.receipts.length??0)>=5)void enqueueCoreMemory(await getMemoryScope(c.id),()=>!stopped);
+    // A scan that started before a chat open stops at the next summary
+    // boundary: the alive callback goes false while the gate is held, so
+    // the run aborts as 'interrupted' (resumable, no manual resume) instead
+    // of issuing another request while the user waits for messages.
+    await tryAutoSummary(c.id,()=>!stopped&&!isChatOpening()).catch(()=>{});
+    if((c.memorySummary?.receipts.length??0)>=5)void enqueueCoreMemory(await getMemoryScope(c.id),()=>!stopped&&!isChatOpening());
    }
   }catch{/* Keep chat functional if local storage is unavailable. */}
   finally{running=false;if(queued&&!stopped){queued=false;wake();}}
  };
- const wake=()=>{if(running){queued=true;return;}void scan();};
+ const wake=()=>{if(running){queued=true;return;}
+  // A chat open owns the history read: do not start a summary scan
+  // mid-open. Deferred, not dropped — it runs once the open settles.
+  if(isChatOpening()){onChatOpenIdle(wake);return;}
+  void scan();};
  const timer=setInterval(wake,60000);
  window.addEventListener('online',wake);
  window.addEventListener('pageshow',wake);

@@ -3,6 +3,7 @@ import {compareQqCursor} from '../supabase/functions/_shared/qqContext.mjs';
  * Never imports a failed or unsent AI reply; never alters a story/world timeline.
  */
 import {db} from './store';
+import {isChatOpening} from './chatOpenGate';
 import {wechatCloudFunctionRequest} from './wechatCloudIdentity';
 import {listQqCloudBindings,newestQqBinding} from './qqQrLogin';
 import {activeMessages} from './messagePath';
@@ -26,6 +27,9 @@ export async function syncQqDailyConversation(conversationId:string,bindingId?:s
   let added=0,resume:Cursor|undefined;
   // Bounded work per foreground pass; successful pages never need re-downloading.
   for(let page=0;page<20;page++){
+   // Stop between pages if the user opens a chat: the checkpoint saved by
+   // the last finished page is where the next reconcile resumes.
+   if(isChatOpening())break;
    const result=await syncQqDailyPage(conversationId,bindingId,fullBackfill&&page===0,resume,page===0);
    added+=result.added;
    if(!result.more||!result.after)break;
