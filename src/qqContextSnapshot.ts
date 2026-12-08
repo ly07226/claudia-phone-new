@@ -2,6 +2,7 @@ import {normalizeEntry} from './loreTypes';
 import {db} from './store';
 import type {Character} from './store';
 import {buildContext} from './chatContext';
+import {stripLeakedReplySections} from './replyLeakCleanup';
 import {activeMessages} from './messagePath';
 import {getMemoryScope,memoryContextSnapshot} from './memoryStore';
 import {summaryVerifier} from './summarySourceFingerprint';
@@ -48,7 +49,9 @@ export async function buildQqSnapshot(conversationId:string){
  const persona=buildQqPersonaText(character,theme?.userIdentities?.['daily']);
  const context=await buildContext(c,undefined,{externalLore:true,externalMemory:true});
  // Image bytes never leave via this text-only integration; retain their message text.
- const messages=context.map(m=>({role:m.role,content:m.content+(m.images?.length?'\n[本条含图片：图片仍保存在小手机，QQ 文本通道未传输图片内容]':'')}));
+ // buildContext 组装历史时已经清过一遍，这里再清一次快照里的助手消息：
+ // 快照是云端请求的唯一历史来源，泄漏段落不能进 QQ。
+ const messages=context.map(m=>({role:m.role,content:(m.role==='assistant'?stripLeakedReplySections(m.content,character.name):m.content)+(m.images?.length?'\n[本条含图片：图片仍保存在小手机，QQ 文本通道未传输图片内容]':'')}));
  // Explicit persona in the message list too: when the preset disables the
  // charDescription / charPersonality markers, the assembled context has no
  // system message carrying the persona at all. Prepending it here keeps

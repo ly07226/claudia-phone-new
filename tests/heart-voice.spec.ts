@@ -18,6 +18,15 @@ test('voice-only and truncated blocks never become dialogue',()=>{
 test('ordinary replies without heart metadata are unchanged',()=>{
  expect(parseHeartVoice('有哥哥在。')).toEqual({text:'有哥哥在。',heartVoice:undefined});
 });
+test('bare heart-voice prefix at line start is extracted into the heart column',()=>{
+ expect(parseHeartVoice('心声：我好难过。\n我不去。')).toEqual({text:'我不去。',heartVoice:'我好难过。'});
+ expect(parseHeartVoice('我不去。\n心声：别赶我走。')).toEqual({text:'我不去。',heartVoice:'别赶我走。'});
+ expect(parseHeartVoice('【心声】我好难过。\n我不去。')).toEqual({text:'我不去。',heartVoice:'我好难过。'});
+});
+test('heart-voice words inside normal dialogue are never mistaken for the label',()=>{
+ expect(parseHeartVoice('我的心声是喜欢你。')).toEqual({text:'我的心声是喜欢你。',heartVoice:undefined});
+ expect(parseHeartVoice('你状态不好，要不要休息一下？')).toEqual({text:'你状态不好，要不要休息一下？',heartVoice:undefined});
+});
 test('heart voice is only mounted after the first bubble',()=>{
  const source=readFileSync('src/MessageUI.tsx','utf8');
  expect(source).toContain('fragmentIndex===0 && heartVoice && heartOpen');
