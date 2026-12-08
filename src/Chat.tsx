@@ -186,6 +186,11 @@ export function Chat({ worldId }: { worldId?: string }) {
   const taskSequence = useRef(0);
   const scrollRequested = useRef(false);
   const pending = useRef<AbortController | null>(null);
+  // Optimistic send: the user's bubble paints in the same frame as the tap,
+  // before the save transaction (projection commit) and the history refresh
+  // finish. The provisional row is replaced by the real saved message on the
+  // next refresh; a failed save withdraws it and restores the draft.
+  const pendingOptimistic = useRef<Message | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
   const world = worldId ? s.worlds.find((w) => w.id === worldId) : undefined;
@@ -464,8 +469,19 @@ export function Chat({ worldId }: { worldId?: string }) {
    if(visiblePath.current?.conversationId===id&&visiblePath.current.timelineId!==current.activeTimelineId&&(!pending.current||pending.current.signal.aborted))setReplyPresentation(null);
    visiblePath.current={conversationId:id,timelineId:current.activeTimelineId,epoch:current.timelineEpoch??0};
    setConversation(before=>dataEqual(before,current)?before:current);
+   // Replace the optimistic bubble with the real saved message once it is
+   // in the refreshed rows; keep the provisional row on screen while the
+   // save is still in flight so the bubble never flickers away. The
+   // provisional row is display-only: it never enters the stored snapshot.
+   let displayRows=rows;
+   const optimistic=pendingOptimistic.current;
+   if(optimistic&&optimistic.conversationId===id){
+    const saved=rows.some(m=>m.id!==optimistic.id&&m.role==='user'&&m.content===optimistic.content&&m.createdAt>=optimistic.createdAt-1000);
+    if(saved)pendingOptimistic.current=null;
+    else displayRows=[...rows,optimistic];
+   }
    appliedSnapshot.current={key,revision,rows};
-   if(previous?.rows!==rows){historyWindow.beforeChange();preserveTop.current=null;if(scroll&&followBottom.current)scrollRequested.current=true;setMessages(rows);}
+   if(previous?.rows!==rows||displayRows!==rows){historyWindow.beforeChange();preserveTop.current=null;if(scroll&&followBottom.current)scrollRequested.current=true;setMessages(displayRows);}
    // A coalesced refresh may cancel an older quote read. Keep the latest
    // reading intent until its source is loaded, even when only metadata changed.
    const pendingAnchor=pendingQuoteJump.current,anchorId=pendingAnchor?.id??readingAnchor.current;
@@ -649,6 +665,18 @@ export function Chat({ worldId }: { worldId?: string }) {
     const images=!retry&&!target&&stickerText===undefined?imageDraft.ids:[];
     let stored = retry || !!target;
     if (!retry && !target && stickerText===undefined) setText("");
+    // Paint the user's bubble synchronously, before any IndexedDB work:
+    // the save transaction (projection commit) and the history refresh can
+    // take seconds on a long timeline, and the bubble must not wait for
+    // them. The next refresh replaces this provisional row with the real
+    // saved message; a failed save withdraws it below.
+    let optimistic:Message|undefined;
+    if(!retry&&!target){
+     optimistic={id:`optimistic-${crypto.randomUUID()}`,conversationId:id,role:'user',content:messageDraft.trim(),...(replyTo?{replyTo}:{}),...(images.length?{attachments:images.map(assetId=>({assetId}))}:{}),createdAt:Date.now()};
+     pendingOptimistic.current=optimistic;
+     historyWindow.beforeChange();scrollRequested.current=true;
+     setMessages(prev=>[...prev,optimistic!]);
+    }
     try {
       if (force) {
         await stopGenerationTask(id);
@@ -684,6 +712,14 @@ export function Chat({ worldId }: { worldId?: string }) {
       if(retry)recordKeyboardDebug('reply-returned',{success:true});
     } catch (e) {
       if(!retry&&!target&&conversation.chatSettings?.continuousSend&&!stored)recordKeyboardDebug('message-save-end',{flow,success:false,inputFocused:document.activeElement===inputRef.current});
+      // A failed save withdraws the optimistic bubble (and restores the
+      // draft below); a saved message keeps its bubble through the refresh.
+      // This runs even after leaving the view, so a stale provisional row
+      // can never resurface on a later open.
+      if(!stored&&!retry&&!target&&optimistic&&pendingOptimistic.current===optimistic){
+       pendingOptimistic.current=null;
+       setMessages(prev=>prev.filter(m=>m.id!==optimistic.id));
+      }
       if(retry&&keyboardDebugEnabled())recordKeyboardDebug('reply-returned',{success:false,reason:e instanceof Error&&e.message==='此会话正在回复中，请稍候。'?'service-lock':e instanceof Error&&e.message==='剧情已在其他窗口切换，请确认当前消息后重试。'?'service-path':e instanceof Error&&e.message==='没有可重试的用户消息。'?'service-no-pending':'generation-failed'});
       if (ownsView()) {
         if (!stored && !retry && !target && stickerText===undefined) setText(messageDraft);
@@ -755,6 +791,7 @@ export function Chat({ worldId }: { worldId?: string }) {
     setOpeningChat(false);
     openingChatRef.current=false;
     appliedSnapshot.current=null;
+    pendingOptimistic.current=null;
     pendingQuoteJump.current=null;
     readingAnchor.current=null;
     setSelection(undefined);
