@@ -1,4 +1,5 @@
 import {db} from './store';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {acquireAutomationScheduler} from './automationSchedulerLease';
 import {tryAutoSummary,summaryStatus} from './memorySummary';
 import {getMemoryScope} from './memoryStore';
@@ -151,7 +152,7 @@ async function fire(item: CatchupItem, admitted: () => boolean, now: number, soc
 /** 启动/切回前台时做一次过期检查，过期任务按原定时间顺序、错峰补发。返回补发计划（已排期，未必已完成）。 */
 export async function runOpenCatchup(options: OpenCatchupOptions = {}): Promise<CatchupItem[]> {
  const now = options.now ?? Date.now();
- const admitted = options.admitted ?? (() => true);
+ const admitted = options.admitted ?? (() => !isChatOpening());
  if (!admitted() || document.hidden || !navigator.onLine) return [];
  const delays = {...DEFAULT_DELAYS, ...options.delays};
  const summaries: OverdueInput['summaries'] = [];
@@ -202,7 +203,13 @@ export async function runOpenCatchup(options: OpenCatchupOptions = {}): Promise<
 export function installOpenCatchup(): () => void {
  return acquireAutomationScheduler('catchup', () => {
   let stopped = false;
-  const wake = () => {if (!stopped) void runOpenCatchup().catch(() => {});};
+  const wake = () => {
+   if (stopped) return;
+   // A chat open owns the history read: do not start catch-up planning
+   // mid-open. Deferred, not dropped — it runs once the open settles.
+   if (isChatOpening()) { onChatOpenIdle(wake); return; }
+   void runOpenCatchup().catch(() => {});
+  };
   const onVisible = () => {if (!document.hidden) wake();};
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('pageshow', wake);

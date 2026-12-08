@@ -1,4 +1,5 @@
 import {acquireAutomationScheduler} from './automationSchedulerLease';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {db} from './store';
 import {enqueueAutomation} from './automationQueue';
 import {privateNotesMetadata} from './privateNotesArchive';
@@ -29,13 +30,16 @@ function startScheduler(){
    if(!records&&!metadata.notes[owner]?.length&&!life?.characterLife?.enabled)return;
    // Both generators share the existing per-role owner. Queue the dream only
    // after the diary check releases it; parallel admission silently drops one.
-   void enqueueAutomation('notes:'+owner,()=>stopped||document.hidden?Promise.resolve(null):generatePrivateNote(owner,false,undefined,()=>!stopped)).then(()=>{
+   void enqueueAutomation('notes:'+owner,()=>stopped||document.hidden?Promise.resolve(null):generatePrivateNote(owner,false,undefined,()=>!stopped&&!isChatOpening())).then(()=>{
     if(stopped||document.hidden||metadata.schedule?.dreamEnabled!==true)return;
-    void enqueueAutomation('dream:'+owner,()=>stopped||document.hidden?Promise.resolve(null):generatePrivateNote(owner,false,'梦境',()=>!stopped));
+    void enqueueAutomation('dream:'+owner,()=>stopped||document.hidden?Promise.resolve(null):generatePrivateNote(owner,false,'梦境',()=>!stopped&&!isChatOpening()));
    });
   }finally{running=false;if(queued&&!stopped){queued=false;wake();}}
  };
- const wake=()=>{if(running){queued=true;return;}void check().catch(()=>{})};
+ const wake=()=>{if(running){queued=true;return;}
+  // A chat open owns the history read: do not start a notes pass mid-open.
+  if(isChatOpening()){onChatOpenIdle(wake);return;}
+  void check().catch(()=>{})};
  const timer=setInterval(wake,60000);
  window.addEventListener('online',wake);window.addEventListener('pageshow',wake);document.addEventListener('visibilitychange',wake);wake();
  return {wake,stop:()=>{stopped=true;clearInterval(timer);window.removeEventListener('online',wake);window.removeEventListener('pageshow',wake);document.removeEventListener('visibilitychange',wake)}};

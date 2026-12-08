@@ -1,4 +1,5 @@
 import {acquireAutomationScheduler} from './automationSchedulerLease';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {enqueueAutomation} from './automationQueue';
 import { db } from './store';
 import { characterLifePrefix, type CharacterLife } from './characterLife';
@@ -21,7 +22,7 @@ function startScheduler() {
             const state = enabled[cursor++ % enabled.length];
             if (!await db.characters.get(state.characterId))
                 return;
-            await enqueueAutomation('life:'+state.characterId,()=>stopped||document.hidden?Promise.resolve(null):runCharacterLife(state.characterId,false,Date.now(),()=>!stopped));
+            await enqueueAutomation('life:'+state.characterId,()=>stopped||document.hidden?Promise.resolve(null):runCharacterLife(state.characterId,false,Date.now(),()=>!stopped&&!isChatOpening()));
 
         }
         catch { /* Durable task status is shown in the life/notes UI; no raw provider log. */ }
@@ -29,7 +30,11 @@ function startScheduler() {
             running = false;if(queued&&!stopped){queued=false;resume();}
         }
     };
-    const timer = setInterval(() => void check(), 60000), resume = () => {if(running){queued=true;return;}void check();};
+    const timer = setInterval(() => void check(), 60000), resume = () => {if(running){queued=true;return;}
+     // A chat open owns the history read: do not start a life pass
+     // mid-open. Deferred, not dropped — it runs once the open settles.
+     if(isChatOpening()){onChatOpenIdle(resume);return;}
+     void check();};
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('pageshow', resume);
     window.addEventListener('online',resume);

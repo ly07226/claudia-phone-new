@@ -1,6 +1,7 @@
 import {enqueueAutomation} from './automationQueue';
 import {useEffect,useRef,useState} from 'react';
 import {db} from './store';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {getMemoryScope} from './memoryStore';
 import {runDailyDigest} from './dailyDigest';
 import {dueTimeMemories,acknowledgeTimeMemory,nextOccurrence,type SmartTimeMemory} from './smartTimeMemory';
@@ -20,7 +21,7 @@ export function MemoryCalendarScheduler({showNotice=true}:{showNotice?:boolean}=
      if(!c.dailyDigestSettings?.enabled&&!c.smartTimeMemories?.some(r=>r.enabled))continue;
      let scope:MemoryScope;
      try{scope=await getMemoryScope(c.id);}catch{continue;}
-     if(c.dailyDigestSettings?.enabled)void enqueueAutomation('digest:'+c.id,()=>disposed?Promise.resolve():runDailyDigest(scope,{admitted:()=>!disposed}));
+     if(c.dailyDigestSettings?.enabled)void enqueueAutomation('digest:'+c.id,()=>disposed?Promise.resolve():runDailyDigest(scope,{admitted:()=>!disposed&&!isChatOpening()}));
      if(!notice&&c.smartTimeMemories?.some(r=>r.enabled)){
       const due=await dueTimeMemories(scope);
       const eligible=due.find(r=>(r.method==='system'||r.method==='both')&&!snoozed.current.has(r.id+':'+nextOccurrence(r)));
@@ -29,7 +30,12 @@ export function MemoryCalendarScheduler({showNotice=true}:{showNotice?:boolean}=
     }
    }finally{running=false;}
   };
-  const foreground=()=>void scan();
+  const foreground=()=>{
+   // A chat open owns the history read: do not start a digest scan
+   // mid-open. Deferred, not dropped — it runs once the open settles.
+   if(isChatOpening()){onChatOpenIdle(foreground);return;}
+   void scan();
+  };
   document.addEventListener('visibilitychange',foreground);window.addEventListener('focus',foreground);window.addEventListener('online',foreground);window.addEventListener('pageshow',foreground);
   const timer=setInterval(foreground,60000);
   void scan();

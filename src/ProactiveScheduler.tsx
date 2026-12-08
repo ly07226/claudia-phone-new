@@ -3,6 +3,7 @@ import {useEffect} from 'react';
 import {liveQuery} from 'dexie';
 import {db} from './store';
 import {scanProactiveMessages,proactiveDeadline} from './proactiveMessages';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 
 export function ProactiveScheduler(){
  useEffect(()=>{
@@ -22,8 +23,11 @@ export function ProactiveScheduler(){
   const check=async()=>{
    if(disposed||document.visibilityState!=='visible'||!navigator.onLine)return;
    if(running){queued=true;return;}
+   // A chat open owns the history read: do not start a proactive scan
+   // mid-open. Deferred, not dropped — it runs once the open settles.
+   if(isChatOpening()){onChatOpenIdle(()=>void check());return;}
    running=true;
-   try{await enqueueAutomation('proactive',()=>disposed?Promise.resolve():scanProactiveMessages(()=>!disposed));}catch{/* Automatic sends are silent; manual tests surface errors. */}
+   try{await enqueueAutomation('proactive',()=>disposed?Promise.resolve():scanProactiveMessages(()=>!disposed&&!isChatOpening()));}catch{/* Automatic sends are silent; manual tests surface errors. */}
    finally{running=false;if(queued){queued=false;void check();}else schedule();}
   };
   const subscription=liveQuery(async()=>{

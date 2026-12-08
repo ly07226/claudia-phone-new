@@ -8,6 +8,7 @@ import {ChatBannerSettings} from './ChatBannerSettings';
 import {WechatIntegrationSettings} from './WechatIntegrationSettings';
 import {reconcileWechatAfterReopen} from './wechatClosedContinuity';
 import {reconcileQqAfterReopen} from './qqClosedContinuity';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {GlobalChatNotifications} from './GlobalChatNotifications';
 import {PhasePlayApp} from './phasePlay/PhasePlayApp';
 import {BackgroundReplyReconciler} from './BackgroundReplyReconciler';
@@ -94,6 +95,11 @@ function App() {
   useEffect(() => {
     if (!s.ready) return;
     const reconcile = () => {
+      // Never start a backfill while the user is opening a chat: the sync
+      // holds write transactions and prompt assembly that used to stall
+      // the history read for seconds. Deferred, not dropped — it runs
+      // once the open settles, or on the next 8s tick.
+      if (isChatOpening()) { onChatOpenIdle(reconcile); return; }
       if (document.visibilityState === 'visible') {
         void reconcileQqAfterReopen().catch(error =>
           console.warn('QQ 离线同步将在下次打开时重试：',error instanceof Error?error.message:'unknown')
