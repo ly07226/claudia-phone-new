@@ -2,7 +2,8 @@ import { LoreDiagnostics } from "./LoreTriggerDiagnostics";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import { evaluateRegex, regexError } from "./loreRegex";
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
-import { db } from "./store";
+import { db, type World } from "./store";
+import { migrateLorebookScopes } from "./loreEngine";
 import {
   normalizeEntry,
   newBook,
@@ -19,6 +20,16 @@ import {
   validateLore,
 } from "./loreImport";
 const keyText = (keys: string[]) => keys.join("\n");
+/** 书的实际作用范围文字：全局 / 限定的世界名 / 未设置（暂不生效）。 */
+function scopeLabel(b: Lorebook, worlds: World[]): string {
+  if (b.global) return "所有聊天均可使用";
+  const names = (b.worldIds ?? [])
+    .map((id) => worlds.find((w) => w.id === id)?.name)
+    .filter((n): n is string => !!n);
+  if (names.length) return `仅限世界：${names.join("、")}`;
+  if ((b.worldIds ?? []).length) return "仅限指定世界";
+  return "未设置范围（暂不生效）";
+}
 const keyLines = (s: string, regex = false) =>
   s
     .split(regex ? /\n/ : /\n|,|，/)
@@ -126,6 +137,7 @@ export function Lorebooks() {
   );
   const [bookPage, setBookPage] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [worlds, setWorlds] = useState<World[]>([]);
   const [selected, setSelected] = useState<Lorebook | null>(null);
   const [entries, setEntries] = useState<LoreEntry[]>([]);
   const [bookForm, setBookForm] = useState<Lorebook | null>(null);
@@ -137,6 +149,8 @@ export function Lorebooks() {
   const [query, setQuery] = useState("");
   const [exportUrl, setExportUrl] = useState("");
   const reload = async (id?: string) => {
+    // 没有范围的旧书在这里一次性修成全局（幂等；只动无范围的书）。
+    await migrateLorebookScopes();
     const rows = (await db.lorebooks.toArray()).sort(
       (a, b) =>
         b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
@@ -255,6 +269,17 @@ export function Lorebooks() {
   }, []);
   useEffect(() => {
     void reload().catch(() => setError("无法读取世界书，请检查本地存储。"));
+    void db.worlds
+      .toArray()
+      .then((rows) =>
+        setWorlds(
+          rows.sort(
+            (a, b) =>
+              a.name.localeCompare(b.name, "zh") || a.createdAt - b.createdAt,
+          ),
+        ),
+      )
+      .catch(() => {});
   }, []);
   useEffect(
     () => () => {
@@ -306,7 +331,7 @@ export function Lorebooks() {
     <>
       <div className="lore-book-management">
         <p>{selected.description}</p>
-        <p>所有聊天均可使用 · {selected.enabled ? "已启用" : "已停用"} · {entries.length} 条</p>
+        <p>{scopeLabel(selected, worlds)} · {selected.enabled ? "已启用" : "已停用"} · {entries.length} 条</p>
         <div className="api-actions">
           <button
             onClick={() => {
@@ -1182,6 +1207,43 @@ export function Lorebooks() {
             />
             启用世界书
           </label>
+          <label className="lore-check">
+            <input
+              type="checkbox"
+              checked={bookForm.global}
+              onChange={(e) =>
+                setBookForm({ ...bookForm, global: e.target.checked })
+              }
+            />
+            全局世界书（所有聊天均可使用）
+          </label>
+          {!bookForm.global && (
+            <fieldset className="lore-scope-worlds">
+              <legend>仅限以下世界</legend>
+              {worlds.length === 0 ? (
+                <p className="hint">
+                  暂无世界，先创建一个世界，或打开全局。
+                </p>
+              ) : (
+                worlds.map((w) => (
+                  <label className="lore-check" key={w.id}>
+                    <input
+                      type="checkbox"
+                      checked={(bookForm.worldIds ?? []).includes(w.id)}
+                      onChange={(e) => {
+                        const ids = new Set(bookForm.worldIds ?? []);
+                        if (e.target.checked) ids.add(w.id);
+                        else ids.delete(w.id);
+                        setBookForm({ ...bookForm, worldIds: [...ids] });
+                      }}
+                    />
+                    {w.name}
+                  </label>
+                ))
+              )}
+              <p className="hint">不选世界时此书暂不生效。</p>
+            </fieldset>
+          )}
           <div className="actions">
             <button
               type="button"
