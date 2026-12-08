@@ -173,6 +173,8 @@ export function ChatManagement({
           <label className="chat-setting-toggle">置顶聊天<input type="checkbox" role="switch" checked={!!conversation.chatSettings?.pinned} disabled={saving} onChange={e=>void save({pinned:e.target.checked})}/></label>
           <label className="chat-setting-toggle">消息免打扰<input type="checkbox" role="switch" checked={!!conversation.chatSettings?.muted} disabled={saving} onChange={e=>void save({muted:e.target.checked})}/></label>
           <p className="hint">当前暂无消息通知功能；此处仅保存免打扰偏好。</p>
+          <label className="chat-setting-toggle">禁用动作描写<input type="checkbox" role="switch" checked={!!conversation.chatSettings?.disableActionDescription} disabled={saving} onChange={e=>void save({disableActionDescription:e.target.checked})}/></label>
+          <p className="hint">打开后角色回复只说对话内容，不写动作、神态或场景描写；仍是角色扮演聊天，不影响历史记录和人设。</p>
           <button className="message-action" onClick={()=>setSection('background')}>设置聊天背景</button>
           <button
             className="message-action"
