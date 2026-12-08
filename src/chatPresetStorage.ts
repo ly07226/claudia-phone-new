@@ -70,33 +70,46 @@ function collectCustomAppPromptOrder(
     return entries;
 }
 
-/** 出厂新增的内置条目：只把老副本里缺失的条目按出厂位置补进来。
- *  绝不改动用户已有的条目、开关和顺序，也不重写任何正文——
- *  只靠 builtInVersion 判断是否需要补，补完后把版本号写到出厂版本。 */
+/** 出厂内置预设升级：只做两件加法——
+ *  1. 把老副本里缺失的出厂条目按出厂位置补进来；
+ *  2. 老副本里还留着旧措辞的“既有角色表达指引”，按出厂改法替换那一句。
+ *  绝不改动用户已有的条目、开关和顺序，也不重写用户自己改过的正文
+ *  （旧句子不在了就说明用户改过，直接跳过）。
+ *  补完后把 builtInVersion 写到出厂版本。 */
 function upgradeBuiltinPreset(existing: PresetConfig): boolean {
     const factory = createBuiltinPreset();
     const have = new Set(existing.prompts.map(p => p.identifier));
     const missing = factory.prompts.filter(p => !have.has(p.identifier));
-    if (missing.length === 0) {
-        if ((existing.builtInVersion ?? 0) >= BUILTIN_PRESET_VERSION) return false;
-        existing.builtInVersion = BUILTIN_PRESET_VERSION;
-        return true;
-    }
-    const factoryOrder = factory.prompt_order ?? [];
-    const order = [...(existing.prompt_order ?? [])];
-    for (const prompt of missing) {
-        existing.prompts.push(prompt);
-        const factoryIdx = factoryOrder.findIndex(e => e.identifier === prompt.identifier);
-        let at = order.length;
-        for (let i = 0; i < order.length; i++) {
-            const idx = factoryOrder.findIndex(e => e.identifier === order[i].identifier);
-            if (idx > factoryIdx) { at = i; break; }
+    let changed = false;
+    if (missing.length > 0) {
+        const factoryOrder = factory.prompt_order ?? [];
+        const order = [...(existing.prompt_order ?? [])];
+        for (const prompt of missing) {
+            existing.prompts.push(prompt);
+            const factoryIdx = factoryOrder.findIndex(e => e.identifier === prompt.identifier);
+            let at = order.length;
+            for (let i = 0; i < order.length; i++) {
+                const idx = factoryOrder.findIndex(e => e.identifier === order[i].identifier);
+                if (idx > factoryIdx) { at = i; break; }
+            }
+            order.splice(at, 0, { identifier: prompt.identifier, enabled: prompt.enabled !== false });
         }
-        order.splice(at, 0, { identifier: prompt.identifier, enabled: prompt.enabled !== false });
+        existing.prompt_order = order;
+        changed = true;
     }
-    existing.prompt_order = order;
-    existing.builtInVersion = BUILTIN_PRESET_VERSION;
-    return true;
+    const guidance = existing.prompts.find(p => p.identifier === 'claudia_existing_character_guidance');
+    if (guidance && guidance.content.includes('不得直接照搬、拼接或仅替换近义词来复述人设卡原句；')) {
+        guidance.content = guidance.content.replace(
+            '不得直接照搬、拼接或仅替换近义词来复述人设卡原句；',
+            '人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；'
+        );
+        changed = true;
+    }
+    if ((existing.builtInVersion ?? 0) < BUILTIN_PRESET_VERSION) {
+        existing.builtInVersion = BUILTIN_PRESET_VERSION;
+        changed = true;
+    }
+    return changed;
 }
 
 
@@ -110,7 +123,8 @@ export function loadPresets(persist = true): PresetConfig[] {
         let shouldPersistCleanup = JSON.stringify(cachedPresets) !== JSON.stringify(presets);
 
         // Add defaults only when absent. A version bump never authorizes overwriting user Marker choices:
-        // it only appends factory entries the local copy has never seen, at their factory position.
+        // it only appends factory entries the local copy has never seen, at their factory position,
+        // and refreshes the factory wording of the character-guidance entry when it still has the old sentence.
         const existingBuiltin = presets.find(p => p.builtIn);
         if (!existingBuiltin) {
             const builtin = createBuiltinPreset();

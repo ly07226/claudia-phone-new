@@ -49,6 +49,70 @@ test('出厂内置预设：两条新条目默认开启、标签正确、在标�
  expect(f.order).toContain('charDescription');
 });
 
+test('既有角色表达指引：人设细节可自然用，仍禁编造、防重复',async({page})=>{
+ await isolatedApp(page,'preset-immersion-guidance-'+crypto.randomUUID());
+ const g:any=await page.evaluate(async()=>{
+  const {createBuiltinPreset}=await import('/src/builtinChatPreset.ts');
+  const p=createBuiltinPreset();
+  return p.prompts.find((x:any)=>x.identifier==='claudia_existing_character_guidance');
+ });
+ expect(g.enabled).toBe(true);
+ expect(g.content).toContain('人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌');
+ expect(g.content).not.toContain('不得直接照搬');
+ expect(g.content).toContain('不得擅自补写资料和当前剧情没有确立的具体事实');
+ expect(g.content).toContain('不能把猜测写成既成事实');
+ expect(g.content).toContain('已经描写过的静态外貌特征');
+});
+
+test('老副本里旧措辞自动刷新，用户改过的措辞不动',async({page})=>{
+ const {ids,requests}=await setup(page);
+ await page.evaluate(async()=>{
+  const {db}=await import('/src/store.ts');
+  const {createBuiltinPreset}=await import('/src/builtinChatPreset.ts');
+  const p:any=createBuiltinPreset();
+  p.builtInVersion=264;
+  const g=p.prompts.find((x:any)=>x.identifier==='claudia_existing_character_guidance');
+  g.content=g.content.replace('人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；','不得直接照搬、拼接或仅替换近义词来复述人设卡原句；');
+  p.prompts=p.prompts.filter((x:any)=>x.identifier!=='chat_immersion_instruction'&&x.identifier!=='chat_output_format');
+  p.prompt_order=p.prompt_order.filter((e:any)=>e.identifier!=='chat_immersion_instruction'&&e.identifier!=='chat_output_format');
+  localStorage.setItem('claudia:float:presets:'+encodeURIComponent(db.name),JSON.stringify([p]));
+ });
+ await send(page,ids.a);
+ expect(requests).toHaveLength(1);
+ const t=systemText(requests[0]);
+ expect(t).toContain('人设里的具体细节可以在当前互动确实相关时自然地用进回复');
+ expect(t).not.toContain('不得直接照搬');
+ const stored:any=await page.evaluate(async()=>{
+  const {db}=await import('/src/store.ts');
+  const {readChatPresets}=await import('/src/chatPresets.ts');
+  readChatPresets(db.name);
+  const raw=localStorage.getItem('claudia:float:presets:'+encodeURIComponent(db.name));
+  return JSON.parse(raw||'[]');
+ });
+ const builtin=stored.find((p:any)=>p.builtIn);
+ const g2=builtin.prompts.find((x:any)=>x.identifier==='claudia_existing_character_guidance');
+ expect(g2.content).toContain('人设里的具体细节可以在当前互动确实相关时自然地用进回复');
+ expect(g2.content).not.toContain('不得直接照搬');
+ expect(builtin.prompts.length).toBe(19);
+ const kept:any=await page.evaluate(async()=>{
+  const {db}=await import('/src/store.ts');
+  const {createBuiltinPreset}=await import('/src/builtinChatPreset.ts');
+  const {readChatPresets}=await import('/src/chatPresets.ts');
+  const p:any=createBuiltinPreset();
+  p.builtInVersion=264;
+  const g=p.prompts.find((x:any)=>x.identifier==='claudia_existing_character_guidance');
+  g.content='用户自定义的表达指引。';
+  localStorage.setItem('claudia:float:presets:'+encodeURIComponent(db.name),JSON.stringify([p]));
+  readChatPresets(db.name);
+  const raw=localStorage.getItem('claudia:float:presets:'+encodeURIComponent(db.name));
+  const arr=JSON.parse(raw||'[]');
+  const b=arr.find((x:any)=>x.builtIn);
+  return {content:b.prompts.find((x:any)=>x.identifier==='claudia_existing_character_guidance').content,version:b.builtInVersion};
+ });
+ expect(kept.content).toBe('用户自定义的表达指引。');
+ expect(kept.version).toBe(265);
+});
+
 for(const provider of ['gemini','openai-compatible'])test('真实聊天请求包含两条新条目，且在人设之后 '+provider,async({page})=>{
  const {ids,requests}=await setup(page,provider);
  await send(page,ids.a);
@@ -56,6 +120,7 @@ for(const provider of ['gemini','openai-compatible'])test('真实聊天请求包
  const t=systemText(requests[0]);
  expect(t).toContain('沉浸式微信体角色扮演');
  expect(t).toContain('一条消息只讲一件事');
+ expect(t).toContain('人设里的具体细节可以在当前互动确实相关时自然地用进回复');
  expect(t.indexOf('甲的唯一人设')).toBeLessThan(t.indexOf('沉浸式微信体角色扮演'));
  expect(t.indexOf('沉浸式微信体角色扮演')).toBeLessThan(t.indexOf('一条消息只讲一件事'));
  expect(t.indexOf('一条消息只讲一件事')).toBeLessThan(t.indexOf('当前玩家输入'));
