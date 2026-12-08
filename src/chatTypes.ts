@@ -19,6 +19,8 @@ export interface ChatSettings {
   pinned?: boolean;
   pinnedAt?: number;
   muted?: boolean;
+  /** 打开后本会话的角色回复不写动作描写，只说对话内容。默认关闭。 */
+  disableActionDescription?: boolean;
   background?: ChatBackground;
 }
 export interface Conversation {

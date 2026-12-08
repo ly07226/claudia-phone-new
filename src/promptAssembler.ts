@@ -11,6 +11,11 @@ import {formatPromptTimestamp,getPromptTimestampOptionsForTimeContext,resolvePro
 import {buildCharacterTimeContext,type CharacterTimeContext} from './characterClock';
 type StateValue={name:string;value:number};
 type RecentBlock={tag:string;content:string};
+/** Appended to the prompt when a conversation opts into “禁用动作描写”:
+ *  the next reply must be dialogue only. It is a late instruction on
+ *  purpose — the built-in guidance only permits action description
+ *  (there is no single preset entry to remove), so this overrides it. */
+export const DISABLE_ACTION_DESCRIPTION_INSTRUCTION='【本会话已禁用动作描写】只输出角色说出口的台词，不要写动作、神态、肢体或场景描写；不要用括号、星号或叙述句描写角色在做什么、是什么表情、身处什么场景；只说对话内容，不要为台词配动作。';
 export type LLMMessageRole = "system" | "user" | "assistant" | "tool";
 export type LLMToolCallPayload = { id: string; name: string; args: Record<string, unknown>; thoughtSignature?: string };
 
@@ -77,6 +82,10 @@ export interface AssemblerInput {
      *  activated world-book entries are NOT injected past the preset switch.
      *  Only when true does the assembler inject them as a fallback. */
     enableWorldBookFallback?: boolean;
+    /** Per-conversation opt-in ("禁用动作描写"): when true, the character's
+     *  replies must not include action/scene description — dialogue only.
+     *  Default false = current behaviour. */
+    disableActionDescription?: boolean;
     //      // true = skip keyword matching, activate all non-disabled entries
     recentBlocks?: RecentBlock[];          // per-feature recent data blocks; last block wraps history
     // Native history uses the existing Message timeline; no parallel recent-item model.
@@ -751,6 +760,26 @@ export function assemblePromptPayload(input: AssemblerInput): (ContextMessage & 
                 marker:`WB: ${entry.primaryKeys.join(',')}`,
             });
         }
+    }
+
+    // Per-conversation “禁用动作描写”: when on, the next reply must be
+    // dialogue only — no action, expression, body-language or scene
+    // description. There is no single preset entry that produces action
+    // description (the built-in guidance only permits it, and the
+    // character card may carry its own style), so this late system
+    // instruction overrides the permissive guidance instead of removing
+    // a prompt that does not exist. It only affects newly generated
+    // replies: history, user messages, memory and world books are untouched.
+    // Placed after every preset block at the same depth, so it lands last
+    // in the merged system prompt, right before chat history.
+    if (input.disableActionDescription === true) {
+        blocks.push({
+            text: DISABLE_ACTION_DESCRIPTION_INSTRUCTION,
+            role: 'system',
+            depth: resolveBeforeHistoryDepth(history.length),
+            order: 1e9,
+            marker: 'disableActionDescription',
+        });
     }
 
     // --- CHAT HISTORY / SHORT-TERM MEMORY ---
