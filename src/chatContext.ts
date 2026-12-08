@@ -9,6 +9,7 @@ import {visibleMessage} from './messageBubbles';
 import {quotedMessage} from './messageReferences';
 import {attachmentImages,imageLimits} from './imageAttachments';
 import {stripLeakedTimeMarkers} from './timeMarkerSanitizer';
+import {stripLeakedReplySections} from './replyLeakCleanup';
 import {memoryContext,memoryContextLimits,lastMemoryContextTrace} from './memoryContext';
 import {rawHistoryRecall} from './rawHistoryRecall';
 import {characterLifeContext} from './characterLifeChat';
@@ -30,7 +31,8 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
  const path=await activeMessages(conversation.id,beforeMessageId,true);
  let last=-1;for(let i=path.length-1;i>=0;i--)if(path[i].role==='assistant'){last=i;break;}
  const pending=conversation.chatSettings?.continuousSend?path.length-last-1:0;
- const history=path.slice(-Math.max(contextLimits.historyMessages,pending)).filter(m=>m.role==='user'||m.role==='assistant').map(visibleMessage).map(m=>m.role==='assistant'?{...m,content:stripLeakedTimeMarkers(m.content)}:m);
+ const history=path.slice(-Math.max(contextLimits.historyMessages,pending)).filter(m=>m.role==='user'||m.role==='assistant').map(visibleMessage).map(m=>m.role==='assistant'?{...m,content:stripLeakedReplySections(stripLeakedTimeMarkers(m.content),character?.name)}:m);
+ // 只清发给模型的副本，不改库：历史里已存的泄漏段落不再喂回去教坏模型。
  if(options.continuation)history.push(visibleMessage(options.continuation));
  const imagesByMessage=new Map<string,ContextImage[]>(),validQuotes=new Set<string>();let imageChars=0;
  const index=new Map(path.map(m=>[m.id,m]));

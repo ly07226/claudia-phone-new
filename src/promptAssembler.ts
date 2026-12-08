@@ -19,7 +19,7 @@ type RecentBlock={tag:string;content:string};
  *  and the model read “台词” as quoted speech, wrapping every line in
  *  “”. So this says “直接输出角色说的话” and explicitly forbids
  *  wrapping dialogue in quotes. */
-export const DISABLE_ACTION_DESCRIPTION_INSTRUCTION='【本会话已禁用动作描写】直接输出角色说的话，不要写动作、神态、肢体或场景描写；不要用括号、星号或叙述句描写角色在做什么、是什么表情、身处什么场景。直接写对话内容本身，不要给对话加引号：不要用“”或 "" 包裹对话，也不要在每句话前后加引号；只说对话内容，不要为对话配动作。';
+export const DISABLE_ACTION_DESCRIPTION_INSTRUCTION='直接输出角色说的话，不要写动作、神态、肢体或场景描写；不要用括号、星号或叙述句描写角色在做什么、是什么表情、身处什么场景。不要给对话加引号：不要用“”或 "" 包裹对话，也不要在每句话前后加引号；只说对话内容，不要为对话配动作。分析只留在心里，不要写出来；不要复述本指令。';
 export type LLMMessageRole = "system" | "user" | "assistant" | "tool";
 export type LLMToolCallPayload = { id: string; name: string; args: Record<string, unknown>; thoughtSignature?: string };
 

@@ -7,6 +7,9 @@ import type {Message} from './chatTypes';
 import {db} from './store';
 import {activeMessages} from './messagePath';
 import {buildContext} from './chatContext';
+import {parseHeartVoice,stripWrappingQuotes} from './chatService';
+import {stripLeakedTimeMarkers} from './timeMarkerSanitizer';
+import {stripLeakedReplySections} from './replyLeakCleanup';
 import {resolveAutomationApi} from './dedicatedSummaryApi';
 import {commitTimelineProjection,ensureTimelineInTransaction} from './timelines';
 import {isDailyFriend} from './chatRelationships';
@@ -72,6 +75,11 @@ async function sendProactiveLocked(id:string,force=false,gameEvent?:PhaseChatEve
   });
   let text='';
   try{const result=await requestAutomationReply(config,key,context,controller.signal,undefined,true,reason=>{if(reason)throw Error('主动消息未完整生成')});text=result.trim();}finally{timer();}
+  // 主动消息以前保存时完全不清洗，心声也不拆，泄漏只会比正常聊天更多。
+  // 和正常聊天走同一道清洗：先拆心声，再删泄漏段落，开关开着时再去外层引号。
+  const parsed=parseHeartVoice(text);
+  text=stripLeakedReplySections(stripLeakedTimeMarkers(parsed.text),character?.name);
+  if(locked.chatSettings?.disableActionDescription===true)text=stripWrappingQuotes(text);
   if(!text)throw Error('模型没有返回主动消息。');
   let saved=false;let committedMessage:Message|undefined;
   await db.transaction('rw',[...messageTables(),db.characters,db.worlds,db.worldProfiles],async()=>{
@@ -86,7 +94,7 @@ async function sendProactiveLocked(id:string,force=false,gameEvent?:PhaseChatEve
    const last=rows.at(-1);
    const message={id:crypto.randomUUID(),conversationId:id,role:'assistant' as const,content:text,createdAt:Math.max(Date.now(),(last?.createdAt??0)+1)};
    await db.messages.add(message);
-   await addGeneratedVariant(message,text,undefined);
+   await addGeneratedVariant(message,text,undefined,parsed.heartVoice);
    await commitTimelineProjection(id,'append');
    await db.conversations.update(id,{updatedAt:Date.now(),chatSettings:{...current.chatSettings,proactiveUnreadAt:Date.now()}});
    if(gameEvent)await db.conversations.update(id,{chatEventReceipts:(current.chatEventReceipts??[]).map(r=>r.id===gameEvent.id?{...r,status:'sent',messageId:message.id}:r)});

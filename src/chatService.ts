@@ -1,6 +1,7 @@
 import {measureChatPhase} from './chatReadPerformance';
 import {publishSavedChatMessage} from './chatMessageEvents';
 import {stripLeakedTimeMarkers} from './timeMarkerSanitizer';
+import {stripLeakedReplySections} from './replyLeakCleanup';
 import {appendContinuation,validInterruption} from './chatCompletion';
 import type {Message} from './chatTypes';
 import {assertQuoteForSend} from './messageReferences';
@@ -27,12 +28,30 @@ const HEART_CLOSE='[/心声]';
 export function parseHeartVoice(raw:string){
  const start=raw.lastIndexOf(HEART_OPEN),end=raw.lastIndexOf(HEART_CLOSE);
  // An incomplete metadata block must never become a visible character reply.
- if(start<0)return {text:raw.replaceAll(HEART_CLOSE,''),heartVoice:undefined};
+ if(start<0){
+  const bare=extractBareHeartVoice(raw);
+  if(bare)return bare;
+  return {text:raw.replaceAll(HEART_CLOSE,''),heartVoice:undefined};
+ }
  if(end<start)return {text:raw.slice(0,start).replaceAll(HEART_CLOSE,'').trim(),heartVoice:undefined};
  const voice=raw.slice(start+HEART_OPEN.length,end).trim();
  const text=(raw.slice(0,start)+raw.slice(end+HEART_CLOSE.length)).replaceAll(HEART_OPEN,'').replaceAll(HEART_CLOSE,'').trim();
  if(!text)return {text:'',heartVoice:undefined};
  return {text,heartVoice:voice?voice.slice(0,3000):undefined};
+}
+/** 模型常把心声写成行首的“心声：…”或“【心声】…”而不是 [心声] 标签。
+ *  只认行首的标签形式：角色对话里正常说“我的心声是……”不会被误伤。
+ *  心声内容本身有用，进心声栏，不直接删。 */
+function extractBareHeartVoice(raw:string){
+ const lines=raw.split('\n');
+ const idx=lines.findIndex(l=>/^\s*心声：/.test(l)||/^\s*【心声】/.test(l));
+ if(idx<0)return undefined;
+ const m=lines[idx].match(/^\s*(?:心声：|【心声】)\s*(.*)$/);
+ const voice=(m?.[1]??'').trim();
+ lines.splice(idx,1);
+ const text=lines.join('\n').trim();
+ if(!voice)return {text,heartVoice:undefined};
+ return {text,heartVoice:voice.slice(0,3000)};
 }
 /** “禁用动作描写”打开时，模型仍可能把整段对话包进一对引号里
  *  （旧指令写“台词”时每句都被包进“”）。只去掉首尾成对包裹整段
@@ -262,6 +281,11 @@ async function generate(
     interruption=result.interruption;
     const parsed=options.continuation?{text:stripLeakedTimeMarkers(result.text),heartVoice:target?.heartVoice}:parseHeartVoice(result.text);
     parsed.text=stripLeakedTimeMarkers(parsed.text);
+    // 模型写进正文里的内部内容（指令复述、语气/状态分析、没进标签的
+    // 心声、纯小标题、图片占位）在这里删掉，只删不改写对话正文；
+    // 只作用于新生成的回复，不动历史、不动用户消息。续接只是原文的
+    // 后续片段，不动，避免误伤正在引用中的半句。
+    if(!options.continuation)parsed.text=stripLeakedReplySections(parsed.text,(await db.characters.get(c.characterId))?.name);
     // “禁用动作描写”打开时，去掉模型包在整段回复外面的成对引号；
     // 续接只是原文的后续片段，不动，避免误伤正在引用中的半句。
     if(c.chatSettings?.disableActionDescription===true&&!options.continuation)parsed.text=stripWrappingQuotes(parsed.text);
