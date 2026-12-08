@@ -2,6 +2,7 @@ import {rankStickers} from './stickerRecall';
 import {listStickerMeta} from './stickerLibrary';
 import {recordLoreTrace} from './loreDiagnostics';
 import type {LoreDiagnostic} from './loreEngine';
+import {migrateLorebookScopes} from './loreEngine';
 import {db} from './store';
 import type {Conversation,Message,ContextMessage,ContextImage} from './chatTypes';
 import {activeMessages} from './messagePath';
@@ -49,6 +50,9 @@ export async function buildContext(conversation:Conversation,beforeMessageId?:st
   if(imageChars>imageLimits.requestChars)throw Error('图片请求超过当前图片传输安全上限；原图与消息已保留。');
   if(images.length)imagesByMessage.set(m.id,images);
  }
+ // Books left without a scope by the removed binding UI are repaired to
+ // global on load (idempotent; only scopeless books are touched).
+ await migrateLorebookScopes();
  const allBooks=options.externalLore?[]:await db.lorebooks.toArray();
  // Universal selection: global books + books of the conversation's world,
  // the same for every character and every app. No per-character binding.

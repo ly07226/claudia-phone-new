@@ -57,7 +57,7 @@ test("真实上下文、正则来源、停用及角色/世界隔离，历史记�
   await db.characters.bulkPut([{id:"c1",name:"one",persona:"PRIVATE_PERSONA"},{id:"c2",name:"two",persona:"base"}]);
   await db.worlds.bulkPut([{id:"a",name:"a",description:"",createdAt:1},{id:"b",name:"b",description:"",createdAt:1}]);
   await db.worldProfiles.bulkPut([{id:"pa",worldId:"a",characterId:"c1",setting:"A"},{id:"pb",worldId:"b",characterId:"c1",setting:"B"}]);
-  const global={...newBook(),id:"global",global:true},ba={...newBook(),id:"bookA",worldIds:["a"]},bb={...newBook(),id:"bookB",worldIds:["b"]};await db.lorebooks.bulkPut([global,ba,bb]);
+  const global={...newBook(),id:"global",global:true},ba={...newBook(),id:"bookA",global:false,worldIds:["a"]},bb={...newBook(),id:"bookB",global:false,worldIds:["b"]};await db.lorebooks.bulkPut([global,ba,bb]);
   const e={...newEntry(global.id),id:"e",regex:true,primaryKeys:["/暗号/"],content:"TEMP_RULE"};await db.loreEntries.bulkPut([e,{...newEntry(ba.id),id:"ae",constant:true,content:"ONLY_A"},{...newEntry(bb.id),id:"be",constant:true,content:"ONLY_B"}]);
   const cs=await Promise.all([getConversation("c1"),getConversation("c2"),getConversation("c1","a"),getConversation("c1","b")]);
   for(const [i,c] of cs.entries()) {await db.messages.bulkPut([{id:`u-${i}`,conversationId:c.id,role:"user",content:i===1?"本轮暗号":"PRIVATE_CHAT你好",createdAt:1},{id:`ai-${i}`,conversationId:c.id,role:"assistant",content:"旧的暗号",createdAt:2},{id:`last-${i}`,conversationId:c.id,role:"user",content:i===1?"本轮暗号":"午饭安排",createdAt:3}]);}

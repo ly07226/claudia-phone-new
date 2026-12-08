@@ -136,6 +136,19 @@ export function parseLorebook(
     if (sourceBook.charBudget !== undefined)
       book.charBudget = sourceBook.charBudget as number;
   }
+  // 作用范围：文件里自带 global/worldIds 就保留（校验类型，不合法按缺省处理）；
+  // 没有范围信息时默认全局可用——新书默认全局，导入沿用同一条规则。
+  if (typeof sourceBook.global === "boolean") book.global = sourceBook.global;
+  if (Array.isArray(sourceBook.worldIds))
+    book.worldIds = [
+      ...new Set(
+        sourceBook.worldIds
+          .filter(
+            (w): w is string => typeof w === "string" && w.trim().length > 0,
+          )
+          .map((w) => w.trim()),
+      ),
+    ];
   const warnings: string[] = [];
   const entries: LoreEntry[] = [];
   let invalid = 0;
@@ -386,11 +399,11 @@ export async function importLorebook(preview: LorePreview) {
     throw Error("没有可导入条目。");
   const id = crypto.randomUUID();
   const now = Date.now();
+  // 作用范围直接沿用预览里的结果：parseLorebook 已按文件内容规范化
+  // （自带范围保留、无范围信息默认全局），这里不再强制改写。
   const book = {
     ...preview.book,
     id,
-    global: false,
-    worldIds: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -419,6 +432,8 @@ export function exportLorebook(book: Lorebook, entries: LoreEntry[]) {
         description: book.description,
         enabled: book.enabled,
         sourceType: book.sourceType,
+        global: book.global,
+        worldIds: book.worldIds,
         scanDepth: book.scanDepth,
         charBudget: book.charBudget,
         rawMetadata: book.rawMetadata,

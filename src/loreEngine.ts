@@ -103,7 +103,28 @@ export function injectLore(
   ];
 }
 
+/** One-time, idempotent repair for books left without a scope when the
+ *  binding UI was removed: a book that is neither global nor attached to
+ *  any world can never be selected anywhere, no matter whether its switch
+ *  is on. Only those books are touched — enabled switches, entries and
+ *  books that already have a scope are left exactly as they are. */
+export async function migrateLorebookScopes(): Promise<number> {
+  const all = await db.lorebooks.toArray();
+  const scopeless = all.filter(
+    (b) => !b.global && !(b.worldIds ?? []).length,
+  );
+  if (!scopeless.length) return 0;
+  const now = Date.now();
+  await db.transaction("rw", db.lorebooks, async () => {
+    for (const b of scopeless) {
+      await db.lorebooks.update(b.id, { global: true, updatedAt: now });
+    }
+  });
+  return scopeless.length;
+}
+
 export async function loreForConversation(c:Conversation,history:Message[],remainingBudget?:number,random:()=>number=Math.random){
+ await migrateLorebookScopes();
  const all=await db.lorebooks.toArray();
  // Same universal selection as the chat path: global books + books of the
  // conversation's world, the same for every character.

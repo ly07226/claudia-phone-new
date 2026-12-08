@@ -70,7 +70,7 @@ export const newBook = (): Lorebook => ({
   description: "",
   enabled: true,
   sourceType: "native",
-  global: false,
+  global: true,
   worldIds: [],
   scanDepth: 10,
   charBudget: 4000,

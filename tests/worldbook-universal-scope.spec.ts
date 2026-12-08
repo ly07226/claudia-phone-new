@@ -12,7 +12,7 @@ test("世界书全角色通用：同一世界的两个角色读到同一批书�
   await db.characters.bulkPut([{id:"c1",name:"one",persona:"PRIVATE_PERSONA"},{id:"c2",name:"two",persona:"base"}]);
   await db.worlds.bulkPut([{id:"a",name:"a",description:"",createdAt:1},{id:"b",name:"b",description:"",createdAt:1}]);
   await db.worldProfiles.bulkPut([{id:"pa",worldId:"a",characterId:"c1",setting:"A"},{id:"pb",worldId:"b",characterId:"c1",setting:"B"},{id:"pa2",worldId:"a",characterId:"c2",setting:"A2"}]);
-  const global={...newBook(),id:"global",global:true},ba={...newBook(),id:"bookA",worldIds:["a"]},bb={...newBook(),id:"bookB",worldIds:["b"]};
+  const global={...newBook(),id:"global",global:true},ba={...newBook(),id:"bookA",global:false,worldIds:["a"]},bb={...newBook(),id:"bookB",global:false,worldIds:["b"]};
   await db.lorebooks.bulkPut([global,ba,bb]);
   await db.loreEntries.bulkPut([
    {...newEntry(global.id),id:"e",regex:true,primaryKeys:["/暗号/"],content:"TEMP_RULE"},

@@ -103,8 +103,8 @@ test("常驻、命中、未命中、辅助逻辑、禁用、预算和世界隔�
       { id: "pb", worldId: "lore-b", characterId: "lore-c", setting: "" },
     ]);
     const global = { ...newBook(), name: "TITLE_NEVER_PROMPT", global: true };
-    const a = { ...newBook(), name: "A", worldIds: ["lore-a"] };
-    const b = { ...newBook(), name: "B", worldIds: ["lore-b"] };
+    const a = { ...newBook(), name: "A", global: false, worldIds: ["lore-a"] };
+    const b = { ...newBook(), name: "B", global: false, worldIds: ["lore-b"] };
     await db.lorebooks.bulkPut([global, a, b]);
     const constant = {
       ...newEntry(global.id),
@@ -307,7 +307,8 @@ test("ST 适配、未知字段、预览确认、失败保护与 Native 往返", 
     roundtrip.original.find((e) => e.content === "ADVANCED")!
       .compatibilityIssues.length,
   ).toBeGreaterThan(0);
-  expect(roundtrip.book.global).toBe(false);
+  // 外部文件没有范围信息，导入默认全局可用（新书默认全局的同一条规则）。
+  expect(roundtrip.book.global).toBe(true);
   expect(roundtrip.book.worldIds).toEqual([]);
   expect(roundtrip.doc).not.toMatch(/apiKey|messages|conversations/);
   await page.getByLabel("导入世界书", { exact: true }).setInputFiles({
