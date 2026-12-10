@@ -5,6 +5,7 @@ import type { Message, MessageVariant } from "./chatTypes";
 export async function readLegacyProjection(
   conversationId: string,
   beforeId?: string,
+  options?: {shouldStop?: () => boolean},
 ): Promise<{messages:Message[];variants:Map<string,MessageVariant>}> {
   return db.transaction('r',[db.messages,db.messageVariants],async()=>{
   // Read the indexed projection metadata first. Hydrating a cursor one row at
@@ -16,7 +17,9 @@ export async function readLegacyProjection(
     request.onsuccess=()=>{const cursor=request.result;if(!cursor){resolve(keys);return;}const row=cursor.value;if(!row.archived){if(typeof cursor.primaryKey!=='string'||row.conversationId!==conversationId){reject(Error('消息来源或会话归属异常。'));return;}keys.push(cursor.primaryKey);}cursor.continue();};
   });
   const selectedRows:Message[]=[];
-  for(let offset=0;offset<activeIds.length;offset+=128){const batch=await db.messages.bulkGet(activeIds.slice(offset,offset+128));for(const row of batch){if(!row||row.archived||row.conversationId!==conversationId)throw Error('消息来源已变化。');selectedRows.push(row);}if(offset+128<activeIds.length)await chatYield();}
+  // The cancel message must match TIMELINE_PLAN_CANCELLED in timelines.ts;
+  // it is kept literal here to avoid a circular import.
+  for(let offset=0;offset<activeIds.length;offset+=128){if(options?.shouldStop?.())throw Error('时间线投影计算已取消。');const batch=await db.messages.bulkGet(activeIds.slice(offset,offset+128));for(const row of batch){if(!row||row.archived||row.conversationId!==conversationId)throw Error('消息来源已变化。');selectedRows.push(row);}if(offset+128<activeIds.length)await chatYield();}
   const rows=selectedRows.sort(
     (a, b) =>
       a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
