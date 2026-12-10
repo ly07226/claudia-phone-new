@@ -7,7 +7,7 @@ import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {wechatCloudFunctionRequest} from './wechatCloudIdentity';
 import {listQqCloudBindings,newestQqBinding} from './qqQrLogin';
 import {activeMessages} from './messagePath';
-import {timelineTables,ensureTimelineInTransaction,commitTimelineProjection} from './timelines';
+import {timelineTables,planTimelineProjection,applyTimelineProjection,isTimelinePlanChanged} from './timelines';
 import type {Message,MessageVariant} from './chatTypes';
 type Row={id:string;direction:string;status:string;body:string;received_at:string;local_message_id:string|null;part_index?:number|null;in_reply_to?:string|null;reply_body?:string|null;reply_ready?:boolean;reply_part_ids?:string[]};
 type Cursor={at:string;id:string;part?:number};
@@ -81,71 +81,13 @@ async function syncQqDailyPage(conversationId:string,bindingId?:string,fullBackf
   if(ready.some(m=>!m.id||typeof m.body!=='string'||!Number.isFinite(Date.parse(m.received_at))))
    throw Error('QQ 消息格式错误');
   // The cloud fetch above can outlast the tap that opens a chat. Never
-  // start the backfill transaction while the history read is running: wait
-  // for the gate to drain, then merge. Deferred, not dropped — everything
-  // is re-validated inside the transaction, so a conversation that moved
-  // on is rejected, not clobbered.
+  // start the backfill while the history read is running: wait for the
+  // gate to drain, then merge. Deferred, not dropped — the path and the
+  // projection are computed outside any write transaction and re-validated
+  // inside the short one, so a conversation that moved on is rejected,
+  // not clobbered.
   if(isChatOpening())await new Promise<void>(resolve=>onChatOpenIdle(resolve));
-  const result=await db.transaction('rw',timelineTables(),async()=>{
-   const c=await db.conversations.get(conversationId);
-   if(!c||c.mode!=='daily'||c.worldId||c.characterId!==binding.character_id||
-      c.activeTimelineId!==conversation.activeTimelineId||(c.timelineEpoch??0)!==(conversation.timelineEpoch??0))
-     throw Error('QQ 回填期间聊天时间线已改变');
-   if(c.sendingToken&&c.sendingUntil&&c.sendingUntil>Date.now())return {added:0,committed:false};
-   // Empty/pending-only polls must not create a timeline or reset an open input/menu.
-   if(!ready.length)return {added:0,committed:true};
-   await ensureTimelineInTransaction(c.id);
-   const existing=await activeMessages(c.id,undefined,true);
-   const activeIds=new Set(existing.map(m=>m.id));
-   const additions:Message[]=[];
-   const variants:MessageVariant[]=[];
-   for(const row of ready){
-    let canonicalId='qq:'+row.id,body=row.body;
-    if(row.direction==='outbound'&&row.in_reply_to&&row.reply_ready&&row.reply_body&&Array.isArray(row.reply_part_ids)){
-     const groupId='qq:reply:'+row.in_reply_to;
-     if(activeIds.has(groupId)||activeIds.has(groupId+':timeline:'+c.activeTimelineId))continue;
-     // Never replace old individually imported bubbles, including player edits.
-     // Newly generated replies are imported as the original complete message,
-     // so all bubbles participate in a single summary turn just like local AI.
-     if(!row.reply_part_ids.some(id=>activeIds.has('qq:'+id)||activeIds.has('qq:'+id+':timeline:'+c.activeTimelineId))){
-      canonicalId=groupId;body=row.reply_body;
-     }
-    }
-    // Only a message visible on this active timeline counts as already synced.
-    // A canonical QQ row can exist on another timeline; never overwrite it.
-    if(activeIds.has(canonicalId))continue;
-    if(row.local_message_id&&activeIds.has(row.local_message_id)){
-     const source=existing.find(m=>m.id===row.local_message_id);
-     // An ID collision alone is not proof of an echo. Preserve distinct content/roles.
-     if(source?.conversationId===c.id&&source.role===(row.direction==='inbound'?'user':'assistant')&&source.content===body)continue;
-    }
-    const canonical=await db.messages.get(canonicalId);
-    const id=canonical
-     ?canonicalId+':timeline:'+c.activeTimelineId
-     :canonicalId;
-    if(activeIds.has(id))continue;
-    // An existing timeline copy may belong to an inactive path: do not
-    // overwrite it or silently report it as visible.
-    if(await db.messages.get(id))throw Error('QQ 消息在当前时间线的其他历史路径中，暂停回填以避免覆盖');
-    if(!row.body.trim())continue;
-    // Keep PostgreSQL microseconds and a stable sub-millisecond bubble order.
-    // Local timeline projection sorts by createdAt/id; UUID order must not undo SQL part order.
-    const fractional=(/\.(\d+)/.exec(row.received_at)?.[1]??'').padEnd(6,'0');
-    const createdAt=Date.parse(row.received_at)+Number(fractional.slice(3,6))/1000+(row.part_index??0)/1000;
-    const m:Message={id,conversationId:c.id,role:row.direction==='inbound'?'user':'assistant',content:body,createdAt};
-    if(m.role==='assistant'){
-     m.activeVariantId='qq-variant:'+id;
-     variants.push({id:m.activeVariantId,conversationId:c.id,messageId:id,content:m.content,source:'generated',createdAt});
-    }
-    additions.push(m);activeIds.add(id);
-   }
-   if(!additions.length)return {added:0,committed:true};
-   await db.messages.bulkAdd(additions);
-   if(variants.length)await db.messageVariants.bulkAdd(variants);
-   await commitTimelineProjection(c.id,'append');
-   await db.conversations.update(c.id,{updatedAt:Date.now()});
-   return {added:additions.length,committed:true};
-  });
+  const result=await mergeQqDailyPage(conversationId,conversation,binding,ready);
   if(!result.committed)return {added:0,more:false};
   let latest:typeof saved={};try{latest=JSON.parse(localStorage.getItem(checkpointKey)||'{}');}catch{/* retained below only if valid */}
   const pendingIds=new Set([...(Array.isArray(latest.pendingIds)?latest.pendingIds:[]),...knownPending]);
@@ -159,4 +101,89 @@ async function syncQqDailyPage(conversationId:string,bindingId?:string,fullBackf
   localStorage.setItem('claudia-qq-pending-count:'+binding.id,String(pendingIds.size));
   return {added:result.added,more:page.hasMore===true,after:page.nextCursor??after};
 
+}
+
+/** Merge one fetched QQ page. The full path read, the per-row checks and
+ * the projection math run outside any write transaction; only the message
+ * writes and the projection apply share one short write transaction,
+ * which re-validates the path before writing. A plan that moved is
+ * retried once from a fresh plan. */
+async function mergeQqDailyPage(
+ conversationId:string,
+ before:{activeTimelineId?:string;timelineEpoch?:number;characterId:string},
+ binding:{id:string;character_id:string},
+ ready:Row[],
+):Promise<{added:number;committed:boolean}>{
+ for(let attempt=0;attempt<2;attempt++){
+  const c=await db.conversations.get(conversationId);
+  if(!c||c.mode!=='daily'||c.worldId||c.characterId!==binding.character_id||
+     c.activeTimelineId!==before.activeTimelineId||(c.timelineEpoch??0)!==(before.timelineEpoch??0))
+    throw Error('QQ 回填期间聊天时间线已改变');
+  if(c.sendingToken&&c.sendingUntil&&c.sendingUntil>Date.now())return {added:0,committed:false};
+  // Empty/pending-only polls must not create a timeline or reset an open input/menu.
+  if(!ready.length)return {added:0,committed:true};
+  const existing=await activeMessages(c.id,undefined,true);
+  const activeIds=new Set(existing.map(m=>m.id));
+  const additions:Message[]=[];
+  const variants:MessageVariant[]=[];
+  for(const row of ready){
+   let canonicalId='qq:'+row.id,body=row.body;
+   if(row.direction==='outbound'&&row.in_reply_to&&row.reply_ready&&row.reply_body&&Array.isArray(row.reply_part_ids)){
+    const groupId='qq:reply:'+row.in_reply_to;
+    if(activeIds.has(groupId)||activeIds.has(groupId+':timeline:'+c.activeTimelineId))continue;
+    // Never replace old individually imported bubbles, including player edits.
+    // Newly generated replies are imported as the original complete message,
+    // so all bubbles participate in a single summary turn just like local AI.
+    if(!row.reply_part_ids.some(id=>activeIds.has('qq:'+id)||activeIds.has('qq:'+id+':timeline:'+c.activeTimelineId))){
+     canonicalId=groupId;body=row.reply_body;
+    }
+   }
+   // Only a message visible on this active timeline counts as already synced.
+   // A canonical QQ row can exist on another timeline; never overwrite it.
+   if(activeIds.has(canonicalId))continue;
+   if(row.local_message_id&&activeIds.has(row.local_message_id)){
+    const source=existing.find(m=>m.id===row.local_message_id);
+    // An ID collision alone is not proof of an echo. Preserve distinct content/roles.
+    if(source?.conversationId===c.id&&source.role===(row.direction==='inbound'?'user':'assistant')&&source.content===body)continue;
+   }
+   const canonical=await db.messages.get(canonicalId);
+   const id=canonical
+    ?canonicalId+':timeline:'+c.activeTimelineId
+    :canonicalId;
+   if(activeIds.has(id))continue;
+   // An existing timeline copy may belong to an inactive path: do not
+   // overwrite it or silently report it as visible.
+   if(await db.messages.get(id))throw Error('QQ 消息在当前时间线的其他历史路径中，暂停回填以避免覆盖');
+   if(!row.body.trim())continue;
+   // Keep PostgreSQL microseconds and a stable sub-millisecond bubble order.
+   // Local timeline projection sorts by createdAt/id; UUID order must not undo SQL part order.
+   const fractional=(/\.(\d+)/.exec(row.received_at)?.[1]??'').padEnd(6,'0');
+   const createdAt=Date.parse(row.received_at)+Number(fractional.slice(3,6))/1000+(row.part_index??0)/1000;
+   const m:Message={id,conversationId:c.id,role:row.direction==='inbound'?'user':'assistant',content:body,createdAt};
+   if(m.role==='assistant'){
+    m.activeVariantId='qq-variant:'+id;
+    variants.push({id:m.activeVariantId,conversationId:c.id,messageId:id,content:m.content,source:'generated',createdAt});
+   }
+   additions.push(m);activeIds.add(id);
+  }
+  if(!additions.length)return {added:0,committed:true};
+  const pendingVariants=new Map(variants.map(v=>[v.id,v]));
+  const plan=await planTimelineProjection(c.id,'append',{pending:additions,pendingVariants});
+  try{
+   return await db.transaction('rw',timelineTables(),async()=>{
+    const current=await db.conversations.get(conversationId);
+    if(!current||current.mode!=='daily'||current.worldId||current.characterId!==binding.character_id||
+       current.activeTimelineId!==before.activeTimelineId||(current.timelineEpoch??0)!==(before.timelineEpoch??0))
+      throw Error('QQ 回填期间聊天时间线已改变');
+    if(current.sendingToken&&current.sendingUntil&&current.sendingUntil>Date.now())return {added:0,committed:false};
+    for(const m of additions){if(await db.messages.get(m.id))throw Error('QQ 消息在当前时间线的其他历史路径中，暂停回填以避免覆盖');}
+    await db.messages.bulkAdd(additions);
+    if(variants.length)await db.messageVariants.bulkAdd(variants);
+    await applyTimelineProjection(plan);
+    await db.conversations.update(conversationId,{updatedAt:Date.now()});
+    return {added:additions.length,committed:true};
+   });
+  }catch(error){if(isTimelinePlanChanged(error)&&attempt===0)continue;throw error;}
+ }
+ return {added:0,committed:false};
 }

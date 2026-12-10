@@ -42,6 +42,7 @@ import { activeMessages } from "./messagePath";
 import { readTimelineDisplayPage } from "./timelines";
 import { cachedTimelinePrefix } from "./timelineReadCache";
 import { beginChatOpen } from "./chatOpenGate";
+import { warmTimelineProjections } from "./timelinePrewarm";
 import {
   cancelGeneration,
   invalidateGeneration,
@@ -293,6 +294,9 @@ export function Chat({ worldId }: { worldId?: string }) {
   useEffect(()=>{setSearch("");enterGuard.current.reset();},[worldId]);
   useEffect(() => {
     if (conversation) return;
+    // Warm the timeline projection while the list is visible, so tapping a
+    // chat finds its proof ready. Read-only and throttled.
+    warmTimelineProjections();
     // Keep the last successful preview while refreshing; the list must remain
     // navigable even if a single IndexedDB observation fails.
     setPreviews(state=>state.scope===previewScope?state:{scope:previewScope,rows:{}});

@@ -9,6 +9,7 @@ import {WechatIntegrationSettings} from './WechatIntegrationSettings';
 import {reconcileWechatAfterReopen} from './wechatClosedContinuity';
 import {reconcileQqAfterReopen} from './qqClosedContinuity';
 import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
+import {warmTimelineProjections} from './timelinePrewarm';
 import {GlobalChatNotifications} from './GlobalChatNotifications';
 import {PhasePlayApp} from './phasePlay/PhasePlayApp';
 import {BackgroundReplyReconciler} from './BackgroundReplyReconciler';
@@ -100,6 +101,10 @@ function App() {
       // the history read for seconds. Deferred, not dropped — it runs
       // once the open settles, or on the next 8s tick.
       if (isChatOpening()) { onChatOpenIdle(reconcile); return; }
+      // Warm the timeline projection for the most recent conversations
+      // while the app is open, so opening a chat finds its proof ready.
+      // Read-only and throttled; never holds a write transaction.
+      warmTimelineProjections();
       if (document.visibilityState === 'visible') {
         void reconcileQqAfterReopen().catch(error =>
           console.warn('QQ 离线同步将在下次打开时重试：',error instanceof Error?error.message:'unknown')

@@ -22,6 +22,18 @@ for(const count of [1000,5000,10000])for(const format of ['timeline','legacy','l
  // The first bubbles come from the staged 12-row read; wait for the full
  // 36-row page before sampling metrics, or the 36-row sample is not in yet.
  await expect(page.locator('.chat-bubble')).toHaveCount(36);
+ // With a warm projection cache the first 36 bubbles can paint from cache
+ // before the confirming 36-row read lands, so bubble count alone no longer
+ // proves that read finished. Wait for its sample before sampling metrics.
+ await page.evaluate(async()=>{
+  const deadline=Date.now()+30000;
+  while(Date.now()<deadline){
+   const p=(window as any).__opening;
+   if(p?.timeline.some((s:any)=>s.rows===36))return;
+   await new Promise(r=>setTimeout(r,50));
+  }
+  throw new Error('36-row display page sample never arrived');
+ });
  const afterCPU=await cdp.send('Performance.getMetrics');const cpuKeys=['TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration'];const mainThread=Object.fromEntries(cpuKeys.map(key=>[key+'Ms',1000*((afterCPU.metrics.find(m=>m.name===key)?.value??0)-(beforeCPU.metrics.find(m=>m.name===key)?.value??0))]));await cdp.detach();
  const metrics=await page.evaluate(()=>{const p=(window as any).__opening;return {...p,reactRenderMs:p.reactDurations.reduce((a:number,b:number)=>a+b,0),readCalls:p.reads.length,cursorEvents:p.reads.reduce((a:number,b:any)=>a+b.events,0)};});
  console.log('OPENING_STAGES',JSON.stringify({count,format,...metrics,mainThread}));await info.attach('opening-stages',{body:JSON.stringify({count,format,...metrics,mainThread}),contentType:'application/json'});
