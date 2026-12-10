@@ -12,6 +12,7 @@ import {stripLeakedTimeMarkers} from './timeMarkerSanitizer';
 import {stripLeakedReplySections} from './replyLeakCleanup';
 import {resolveAutomationApi} from './dedicatedSummaryApi';
 import {commitTimelineProjection,ensureTimelineInTransaction} from './timelines';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {isDailyFriend} from './chatRelationships';
 import {messageTables,addGeneratedVariant} from './messageOperations';
 import type {Conversation} from './chatTypes';
@@ -82,6 +83,11 @@ async function sendProactiveLocked(id:string,force=false,gameEvent?:PhaseChatEve
   if(locked.chatSettings?.disableActionDescription===true)text=stripWrappingQuotes(text);
   if(!text)throw Error('模型没有返回主动消息。');
   let saved=false;let committedMessage:Message|undefined;
+  // The generation above can outlast the tap that opens a chat. Never start
+  // the save transaction while the history read is running: wait for the
+  // gate to drain, then save. Deferred, not dropped — the transaction
+  // re-checks the timeline, so a conversation that moved on is skipped.
+  if(isChatOpening())await new Promise<void>(resolve=>onChatOpenIdle(resolve));
   await db.transaction('rw',[...messageTables(),db.characters,db.worlds,db.worldProfiles],async()=>{
    const current=await db.conversations.get(id);
    if(!current||current.characterId!==locked.characterId||current.worldId!==locked.worldId||current.mode!==locked.mode||(current.sendingUntil??0)>Date.now()||current.activeTimelineId!==locked.activeTimelineId||(current.timelineEpoch??0)!==(locked.timelineEpoch??0))return;

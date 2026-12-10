@@ -4,6 +4,7 @@
  * Caller must not advance its remote cursor unless this transaction commits.
  */
 import {db} from './store';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {activeMessages} from './messagePath';
 import {timelineTables,ensureTimelineInTransaction,commitTimelineProjection} from './timelines';
 import type {WechatSyncPage,WechatSyncedMessage} from './wechatSyncClient';
@@ -35,6 +36,12 @@ export async function mergeWechatDailyPage(
   seen.add(row.id);
   lastSeq=row.sync_seq;
  }
+ // The caller checks the gate between pages, but the fetch above can
+ // outlast the tap that opens a chat. Never start the merge transaction
+ // while the history read is running: wait for the gate to drain, then
+ // merge. Deferred, not dropped — everything is re-validated inside the
+ // transaction, so a conversation that moved on is rejected, not clobbered.
+ if(isChatOpening())await new Promise<void>(resolve=>onChatOpenIdle(resolve));
  return db.transaction('rw',timelineTables(),async()=>{
   const c=await db.conversations.get(expected.conversationId);
   if(!c||c.mode!=='daily'||c.worldId||c.characterId!==expected.characterId)
