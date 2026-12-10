@@ -3,7 +3,7 @@ import {compareQqCursor} from '../supabase/functions/_shared/qqContext.mjs';
  * Never imports a failed or unsent AI reply; never alters a story/world timeline.
  */
 import {db} from './store';
-import {isChatOpening} from './chatOpenGate';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {wechatCloudFunctionRequest} from './wechatCloudIdentity';
 import {listQqCloudBindings,newestQqBinding} from './qqQrLogin';
 import {activeMessages} from './messagePath';
@@ -80,6 +80,12 @@ async function syncQqDailyPage(conversationId:string,bindingId?:string,fullBackf
   const ready=rows.filter(m=>m.direction==='inbound'||m.direction==='outbound'&&m.status==='sent');
   if(ready.some(m=>!m.id||typeof m.body!=='string'||!Number.isFinite(Date.parse(m.received_at))))
    throw Error('QQ 消息格式错误');
+  // The cloud fetch above can outlast the tap that opens a chat. Never
+  // start the backfill transaction while the history read is running: wait
+  // for the gate to drain, then merge. Deferred, not dropped — everything
+  // is re-validated inside the transaction, so a conversation that moved
+  // on is rejected, not clobbered.
+  if(isChatOpening())await new Promise<void>(resolve=>onChatOpenIdle(resolve));
   const result=await db.transaction('rw',timelineTables(),async()=>{
    const c=await db.conversations.get(conversationId);
    if(!c||c.mode!=='daily'||c.worldId||c.characterId!==binding.character_id||
