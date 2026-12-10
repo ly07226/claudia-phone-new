@@ -1,4 +1,5 @@
 import {publishSavedChatMessage} from './chatMessageEvents';
+import {isChatOpening,onChatOpenIdle} from './chatOpenGate';
 import {db} from './store';
 import {activeMessages} from './messagePath';
 import {commitTimelineProjection,ensureTimelineInTransaction,timelineTables} from './timelines';
@@ -21,6 +22,12 @@ export async function importBackgroundReplies(conversationId:string,loadSnapshot
      typeof reply.body!=='string'||!reply.body.trim()||reply.body.length>200000){
    skipped++;continue;
   }
+  // The snapshot fetch above can outlast the tap that opens a chat. Never
+  // start the import transaction while the history read is running: wait
+  // for the gate to drain, then import. Deferred, not dropped — the reply
+  // is re-validated inside the transaction, so a conversation that moved
+  // on is rejected, not clobbered.
+  if(isChatOpening())await new Promise<void>(resolve=>onChatOpenIdle(resolve));
   const inserted=await db.transaction('rw',timelineTables(),async()=>{
    const conversation=await db.conversations.get(conversationId);
    if(!conversation||conversation.activeTimelineId!==job.timeline_id||
