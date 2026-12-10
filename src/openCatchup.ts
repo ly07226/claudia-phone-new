@@ -4,7 +4,7 @@ import {acquireAutomationScheduler} from './automationSchedulerLease';
 import {tryAutoSummary,summaryStatus} from './memorySummary';
 import {getMemoryScope} from './memoryStore';
 import {characterLifePrefix,changeCharacterLife,readCharacterLife} from './characterLife';
-import {lifeInterval,runCharacterLife} from './characterLifeGeneration';
+import {lifeInterval, lifeRetryCooldownMs, runCharacterLife} from './characterLifeGeneration';
 import {runSocialSchedule} from './socialGeneration';
 import {changeChatHub} from './chatHubStore';
 import {CATCHUP_SOCIAL_FIRST_DELAY_MS,CATCHUP_SOCIAL_SPACING_MS} from './chatHubTypes';
@@ -18,7 +18,12 @@ import {proactiveDeadline,scanProactiveMessages} from './proactiveMessages';
  * 不改任务本身的大小和格式：不拆分片、不改 JSON 解析。
  */
 
-export const CATCHUP_LIFE_COOLDOWN_MS = 30 * 60 * 1000;
+export const CATCHUP_LIFE_COOLDOWN_MS = lifeRetryCooldownMs;
+/** 生活任务过期超过一天：打开就尽快试一次，不等 120 秒错峰。 */
+export const CATCHUP_LIFE_LONG_OVERDUE_MS = 24 * 3600000;
+export const CATCHUP_LIFE_PROMPT_DELAY_MS = 10000;
+/** 到点时页面藏起来/离线/正在打开聊天：这次机会不丢，30 秒后再试。 */
+export const CATCHUP_RETRY_DELAY_MS = 30000;
 
 export type CatchupKind = 'summary' | 'life' | 'social' | 'proactive';
 export interface CatchupItem {kind: CatchupKind; key: string; dueAt: number; count?: number}
@@ -69,6 +74,8 @@ export interface OpenCatchupOptions {
  admitted?: () => boolean;
  /** 测试用：覆盖各任务的首发延迟；生产默认值见 DEFAULT_DELAYS。 */
  delays?: Partial<Record<CatchupKind, number>>;
+ /** 测试用：到点时页面藏起来/离线/正在打开聊天的重试间隔；生产默认 30 秒。 */
+ retryDelayMs?: number;
 }
 
 const DEFAULT_DELAYS: Record<CatchupKind, number> = {
@@ -80,6 +87,14 @@ const DEFAULT_DELAYS: Record<CatchupKind, number> = {
 
 const TRANSIENT_LOCK_KINDS = new Set(['quota', 'auth', 'safety', 'configuration']);
 const scheduled = new Set<string>();
+
+/** 排期一次补发；已排期的不重复排。 */
+function scheduleFire(item: CatchupItem, admitted: () => boolean, delay: number, socialFirstDelayMs: number, retryDelayMs: number): void {
+ const key = item.kind + ':' + item.key;
+ if (scheduled.has(key)) return;
+ scheduled.add(key);
+ setTimeout(() => void fire(item, admitted, Date.now(), socialFirstDelayMs, retryDelayMs), delay);
+}
 
 async function clearCatchupSummaryLock(conversationId: string): Promise<void> {
  await db.transaction('rw', db.conversations, async () => {
@@ -100,9 +115,14 @@ async function softenCatchupLifeFailure(characterId: string, now: number): Promi
  }).catch(() => {});
 }
 
-async function fire(item: CatchupItem, admitted: () => boolean, now: number, socialFirstDelayMs = CATCHUP_SOCIAL_FIRST_DELAY_MS): Promise<void> {
+async function fire(item: CatchupItem, admitted: () => boolean, now: number, socialFirstDelayMs = CATCHUP_SOCIAL_FIRST_DELAY_MS, retryDelayMs = CATCHUP_RETRY_DELAY_MS): Promise<void> {
  scheduled.delete(item.kind + ':' + item.key);
- if (!admitted() || document.hidden || !navigator.onLine) return;
+ if (!admitted() || document.hidden || !navigator.onLine) {
+  // 到点时页面藏起来、离线或正在打开聊天：这次机会不丢，稍后再试；
+  // 切回前台时 wake() 也会重新排期，scheduled 集合保证不重复排期。
+  scheduleFire(item, admitted, retryDelayMs, socialFirstDelayMs, retryDelayMs);
+  return;
+ }
  try {
   if (item.kind === 'summary') {
    await tryAutoSummary(item.key, admitted);
@@ -188,13 +208,14 @@ export async function runOpenCatchup(options: OpenCatchupOptions = {}): Promise<
  for (const item of plan) {
   const index = perKind.get(item.kind) ?? 0;
   perKind.set(item.kind, index + 1);
-  const key = item.kind + ':' + item.key;
-  if (scheduled.has(key)) continue;
-  scheduled.add(key);
+  // 过期超过一天的生活任务：打开就尽快试一次，不等 120 秒错峰（显式传入的 delays.life 优先，测试用）。
+  const base = item.kind === 'life' && options.delays?.life === undefined && now - item.dueAt >= CATCHUP_LIFE_LONG_OVERDUE_MS
+   ? CATCHUP_LIFE_PROMPT_DELAY_MS
+   : delays[item.kind];
   const delay = item.kind === 'social'
    ? delays.social
-   : delays[item.kind] + index * (item.kind === 'summary' ? 60000 : item.kind === 'life' ? 120000 : 30000);
-  setTimeout(() => void fire(item, admitted, Date.now(), delays.social), delay);
+   : base + index * (item.kind === 'summary' ? 60000 : item.kind === 'life' ? 120000 : 30000);
+  scheduleFire(item, admitted, delay, delays.social, options.retryDelayMs ?? CATCHUP_RETRY_DELAY_MS);
  }
  return plan;
 }

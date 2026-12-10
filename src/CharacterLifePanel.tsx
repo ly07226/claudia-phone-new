@@ -3,6 +3,8 @@ import { liveQuery } from 'dexie';
 import { readCharacterLife, changeCharacterLife, readLifeArchive, archiveCompletedLifeEvents, readLifeProgressArchive, appendLifeProgress, type LifeProgress, type LifeEvent, type CharacterLife } from './characterLife';
 import { runCharacterLife } from './characterLifeGeneration';
 import { generateLifeDayReview } from './characterLifeDayReview';
+import { db } from './store';
+import { testSummaryApi, type DedicatedSummaryApi } from './dedicatedSummaryApi';
 export function CharacterLifePanel({ owner }: {
     owner: string;
 }) {
@@ -14,6 +16,19 @@ export function CharacterLifePanel({ owner }: {
     const [reviewBusy, setReviewBusy] = useState(false);
     const [reviewError, setReviewError] = useState('');
     const [state, setState] = useState<CharacterLife>(), [error, setError] = useState(''), [busy, setBusy] = useState(false), [draft, setDraft] = useState({ focus: '', mood: '', occupations: '', interests: '' });
+    const [dedicatedApi, setDedicatedApi] = useState<DedicatedSummaryApi | null>(null);
+    const [apiTest, setApiTest] = useState('');
+    useEffect(() => { const sub = liveQuery(() => db.themes.get('global')).subscribe({ next: g => setDedicatedApi((g as any)?.dedicatedSummaryApi ?? null), error: () => {} }); return () => sub.unsubscribe(); }, []);
+    const testApi = async () => {
+        if (!dedicatedApi) return;
+        setApiTest('测试中…');
+        try {
+            const r = await testSummaryApi(dedicatedApi);
+            setApiTest(r.status === 'success' ? '连通正常' : '不通：' + r.message);
+        } catch (e) {
+            setApiTest('测试失败：' + (e instanceof Error ? e.message : '未知错误'));
+        }
+    };
     useEffect(() => { setState(undefined); setError(''); const sub = liveQuery(() => readCharacterLife(owner)).subscribe({ next: s => setState(s), error: () => setError('生活状态读取失败，原数据未修改，请重新打开') }); return () => sub.unsubscribe(); }, [owner]);
     useEffect(() => { const sub = liveQuery(() => readLifeArchive(owner)).subscribe({ next: setArchived, error: () => setError('历史档案读取失败，请刷新重试') }); return () => sub.unsubscribe(); }, [owner]);
     useEffect(() => { const sub = liveQuery(() => readLifeProgressArchive(owner)).subscribe({ next: setArchivedProgress, error: () => setError('历史进展读取失败，请刷新重试') }); return () => sub.unsubscribe(); }, [owner]);
@@ -96,7 +111,8 @@ export function CharacterLifePanel({ owner }: {
         }}><summary>管理生活重心与已确立资料</summary>{(['focus', 'mood', 'occupations', 'interests'] as const).map((field, i) => <label className="pn-life-field" key={field}>{['生活重心', '当前心境', '已确立职业', '已确立兴趣'][i]}<input maxLength={field === 'mood' ? 200 : 300} value={draft[field]} onChange={e => setDraft(d => ({ ...d, [field]: e.target.value }))}/></label>)}<button className="pn-action" onClick={() => change(s => { if (draft.mood.trim() && draft.mood !== s.mood) s.moodHistory = [...(s.moodHistory ?? []), { at: Date.now(), mood: draft.mood }].slice(-120); Object.assign(s, draft); })}>保存生活资料</button></details>
  <button className="pn-action" onClick={() => void archiveOld()}>归档已完成事件</button><p>历史档案：{archived.length} 条；归档后仍可在时间轴查看。</p>
  <button className="pn-action" disabled={busy || state.ordinaryAllowed === false || state.attempt?.status === 'running' && Date.now() - state.attempt.at < 180000} onClick={() => void advance()}>{busy ? '正在推进…' : '推进一次 / 手动恢复'}</button>
- {state.attempt && <p role="status">推进状态：{state.attempt.status === 'failed' ? '失败，可手动重试或等待下一周期' : state.attempt.status === 'running' ? '请求处理中；若页面曾关闭，请稍后手动恢复' : '已完成'}{state.attempt.error && ' · ' + state.attempt.error}</p>}{error && <p role="alert">{error}</p>}</details>
+ {state.attempt && <p role="status">推进状态：{state.attempt.status === 'failed' ? '失败，可手动重试或等待下一周期' : state.attempt.status === 'running' ? '请求处理中；若页面曾关闭，请稍后手动恢复' : '已完成'}{state.attempt.error && ' · ' + state.attempt.error}</p>}
+ <p>上次尝试：{state.attempt ? new Date(state.attempt.at).toLocaleString() : '无'} · 接口：{dedicatedApi?.enabled ? '专用 API' : '聊天 API'}{dedicatedApi?.enabled ? <> <button type="button" onClick={() => void testApi()}>测试连通性</button>{apiTest ? ' · ' + apiTest : ''}</> : ''}</p>{error && <p role="alert">{error}</p>}</details>
 
  <section className="pn-life-timeline" aria-label="生活时间轴">
   <header className="pn-life-timeline-head"><h3>他的生活</h3><span className="pn-mood-chip" title={dayMood || '当天没有可确认的心情记录'}>{dayMood ? '☁ ' + dayMood.slice(0, 12) : '☁ 心情未记录'}</span></header>
