@@ -1,0 +1,3538 @@
+{
+  "baseCommit": "ad642d89d331d8b9a49c760df4c511ebcc6d6d3a",
+  "branch": "feature/netease-music",
+  "node": "v24.22.3",
+  "npm": "11.19.1",
+  "counts": {
+    "unique": 355,
+    "passed": 336,
+    "failed": 19,
+    "skipped": 0
+  },
+  "statusBreakdown": {
+    "passed": 336,
+    "failed": 10,
+    "timedOut": 9
+  },
+  "groups": {
+    "musicApi": 15,
+    "musicBrowser": 23,
+    "chatHistory": 12,
+    "musicChatPerformance": 1,
+    "existingExpandedRegression": 304
+  },
+  "commands": {
+    "music": "npx playwright test tests/netease-api.spec.ts tests/netease-music.spec.ts --workers=2 --reporter=list,json",
+    "history": "npx playwright test tests/chat-history-window.spec.ts tests/netease-chat-performance.spec.ts --workers=1 --reporter=list,json",
+    "core": "npm run test:chat-regression -- tests/lore-fold.spec.ts tests/lore-editor.spec.ts tests/lore-atomic-injection.spec.ts tests/backup-zip.spec.ts --grep-invert 'chat-history-window' --workers=4 --reporter=list,json"
+  },
+  "exitCodes": {
+    "npmCi": 0,
+    "music": 0,
+    "historyPerformance": 0,
+    "expandedCore": 1,
+    "mainFailedCaseComparison": 1,
+    "typecheck": 0,
+    "build": 0
+  },
+  "comparison": [
+    {
+      "file": "chat-context-regression.spec.ts",
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 openai-compatible",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"ONE_ONLY_LORE\"\nReceived string:        \"{\\\"model\\\":\\\"mock\\\",\\\"messages\\\":[{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\\\\n\\\\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\\\"},{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\\\"},{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"<personaDescrip",
+      "mainEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"ONE_ONLY_LORE\"\nReceived string:        \"{\\\"model\\\":\\\"mock\\\",\\\"messages\\\":[{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\\\\n\\\\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\\\"},{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\\\"},{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"<personaDescrip"
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 gemini",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"ONE_ONLY_LORE\"\nReceived string:        \"{\\\"systemInstruction\\\":{\\\"parts\\\":[{\\\"text\\\":\\\"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\\\\n\\\\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\\\\n\\\\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\\\\n\\\\n<personaDescription>\\\\nThe user's name is 你.\\\\n</personaDescription>\\\\n\\\\n<charDescription>\\\\nYou are 离",
+      "mainEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"ONE_ONLY_LORE\"\nReceived string:        \"{\\\"systemInstruction\\\":{\\\"parts\\\":[{\\\"text\\\":\\\"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\\\\n\\\\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\\\\n\\\\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\\\\n\\\\n<personaDescription>\\\\nThe user's name is 你.\\\\n</personaDescription>\\\\n\\\\n<charDescription>\\\\nYou are 离"
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "name": "Daily 恢复原有回复长度请求：无新增简洁指导，人设与用户长内容要求完整保留",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"即时通讯\"\nReceived string:        \"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\n\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\n\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\n",
+      "mainEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"即时通讯\"\nReceived string:        \"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\n\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\n\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\n"
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "name": "保存事务交出的路径身份稳定；后台超时保留用户消息且不重试、不伪报完成",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "name": "日常全局世界书超预算时不中断聊天",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 0\nReceived: 1\n\n  15 |  });\n  16 |  expect(result.text).toContain('后半段：不得替用户决定行动');\n> 17 |  expect(result.overflowCount).toBe(0);\n     |                               ^",
+      "mainEvidence": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 0\nReceived: 1\n\n  15 |  });\n  16 |  expect(result.text).toContain('后半段：不得替用户决定行动');\n> 17 |  expect(result.overflowCount).toBe(0);\n     |                               ^"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "name": "常驻世界书优先保留完整规则片段，超预算不中断",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).toContainEqual(expected) // deep equality\n\nExpected value: {\"completeness\": \"partial\", \"id\": \"large\", \"reason\": \"injected\"}\nReceived array: [{\"completeness\": \"full\", \"id\": \"large\", \"reason\": \"injected\"}, {\"completeness\": \"full\", \"id\": \"small\", \"reason\": \"injected\"}]\n\n  33 |  expect(result.entries[0]?.id).toBe('large');\n  34 |  expect(result.entries[0]?.content).toContain('必须遵守规则一。');\n> 35 |  expect(result.reasons).toContainEqual({id:'large',reason:'injected',completeness:'partial'});\n     |                         ^",
+      "mainEvidence": "Error: expect(received).toContainEqual(expected) // deep equality\n\nExpected value: {\"completeness\": \"partial\", \"id\": \"large\", \"reason\": \"injected\"}\nReceived array: [{\"completeness\": \"full\", \"id\": \"large\", \"reason\": \"injected\"}, {\"completeness\": \"full\", \"id\": \"small\", \"reason\": \"injected\"}]\n\n  33 |  expect(result.entries[0]?.id).toBe('large');\n  34 |  expect(result.entries[0]?.content).toContain('必须遵守规则一。');\n> 35 |  expect(result.reasons).toContainEqual({id:'large',reason:'injected',completeness:'partial'});\n     |                         ^"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "name": "世界书优先级与完整性：高优先级先占预算，部分注入可诊断",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).toEqual(expected) // deep equality\n\n- Expected  - 0\n+ Received  + 1\n\n  Array [\n    \"high\",\n+   \"low\",\n  ]",
+      "mainEvidence": "Error: expect(received).toEqual(expected) // deep equality\n\n- Expected  - 0\n+ Received  + 1\n\n  Array [\n    \"high\",\n+   \"low\",\n  ]"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "name": "世界书限制条件不能脱离主规则单独注入",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"不能替用户决定行动\"\nReceived string:        \"角色可以主动提出建议。但是不能替用户决定行动。角色喜欢喝茶。\"\n\n  64 |   };\n  65 |  });\n> 66 |  expect(result.short).not.toContain('不能替用户决定行动');\n     |                           ^",
+      "mainEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"不能替用户决定行动\"\nReceived string:        \"角色可以主动提出建议。但是不能替用户决定行动。角色喜欢喝茶。\"\n\n  64 |   };\n  65 |  });\n> 66 |  expect(result.short).not.toContain('不能替用户决定行动');\n     |                           ^"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "name": "独立段落的禁止规则不被错误合并到上一段",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"角色喜欢喝茶。\"\nReceived string:        \"角色喜欢喝茶。\n\n不得改变人物核心性格。\"\n\n  75 |  });\n  76 |  expect(result).toContain('不得改变人物核心性格。');",
+      "mainEvidence": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"角色喜欢喝茶。\"\nReceived string:        \"角色喜欢喝茶。\n\n不得改变人物核心性格。\"\n\n  75 |  });\n  76 |  expect(result).toContain('不得改变人物核心性格。');"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "name": "预算容得下完整段落时不拆散隐含的性格限制",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).toBe(expected) // Object.is equality\n\n- Expected  - 0\n+ Received  + 2\n\n  角色说话常带玩笑。真正生气时会沉默，不会突然变得刻薄。\n+\n+ 他喜欢晴天。\n",
+      "mainEvidence": "Error: expect(received).toBe(expected) // Object.is equality\n\n- Expected  - 0\n+ Received  + 2\n\n  角色说话常带玩笑。真正生气时会沉默，不会突然变得刻薄。\n+\n+ 他喜欢晴天。\n"
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "name": "iPhone 点击明确导入按钮触发文件选择器并预览确认",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "name": "完整编辑器保存、折叠摘要、复制、非法正则提示和普通 v4 默认值",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "name": "纯函数激活、稳定排序、概率边界、正则安全、位置与扫描深度独立",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "name": "最终 API 请求保留 Role，Gemini 安全降级并保留位置内容",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "name": "明确角色不支持时安全降级一次，异常正则不会冻结聊天",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-fold.spec.ts",
+      "name": "默认折叠、开关独立、展开状态不因持久化丢失，刷新仍保留启停",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-fold.spec.ts",
+      "name": "搜索筛选、分页、书复制与二次确认删除，筛选不清除展开状态",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-fold.spec.ts",
+      "name": "导入后仍折叠，禁用后 Prompt 立即不注入且绑定和条目不变",
+      "feature": "timedOut",
+      "main": "timedOut",
+      "sameErrorHeading": true,
+      "featureEvidence": "Test timeout of 60000ms exceeded.",
+      "mainEvidence": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "request-diagnostics.spec.ts",
+      "name": "世界书触发、重复内容、插入角色/位置、跳过原因及预算可追踪，不自动去重或改写",
+      "feature": "failed",
+      "main": "failed",
+      "sameErrorHeading": true,
+      "featureEvidence": "Error: expect(received).toHaveLength(expected)\n\nExpected length: 5\nReceived length: 6\nReceived array:  [{\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"before-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 0, \"duplicateOf\": 11, \"position\": \"after-conversation\", \"role\": \"assistant\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 1, \"position\": \"at-depth\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 20, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 28, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 19, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}]\n\n  35 |   await db.messages.put({id:'current',conversationId:id,role:'user',content:'我今天去上班',createdAt:1});const messages=await buildContext((await db.conversations.get(id))!);return {record:getRequestDiagnostics().at(-1),messages};\n  36 |  },id);\n> 37 |  const trace=r.record!;expect(trace.sources.filter(s=>s.source==='lore')).to",
+      "mainEvidence": "Error: expect(received).toHaveLength(expected)\n\nExpected length: 5\nReceived length: 6\nReceived array:  [{\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"before-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 0, \"duplicateOf\": 11, \"position\": \"after-conversation\", \"role\": \"assistant\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 1, \"position\": \"at-depth\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 20, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 28, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 19, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}]\n\n  35 |   await db.messages.put({id:'current',conversationId:id,role:'user',content:'我今天去上班',createdAt:1});const messages=await buildContext((await db.conversations.get(id))!);return {record:getRequestDiagnostics().at(-1),messages};\n  36 |  },id);\n> 37 |  const trace=r.record!;expect(trace.sources.filter(s=>s.source==='lore')).to"
+    }
+  ],
+  "realApiBrowser": {
+    "success": true,
+    "playing": {
+      "id": "2163210456",
+      "title": "两 难",
+      "duration": 170,
+      "position": 1.133212,
+      "playing": true,
+      "error": ""
+    },
+    "paused": true,
+    "continues": {
+      "playing": true,
+      "position": 16.822706
+    },
+    "restored": {
+      "id": "2163210456",
+      "position": 16.838773,
+      "playing": false
+    },
+    "playlist": {
+      "id": "3778678",
+      "name": "热歌榜",
+      "sourceCount": 200,
+      "ids": 200,
+      "savedTracks": 200,
+      "unavailable": 0,
+      "allIdsSaved": true
+    },
+    "responses": [
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "resolve"
+      },
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "songs"
+      },
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "play"
+      },
+      {
+        "kind": "audio",
+        "status": 206,
+        "mime": "audio/mpeg; charset=UTF-8"
+      },
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "resolve"
+      },
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "playlist"
+      },
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "songs"
+      },
+      {
+        "kind": "api",
+        "status": 200,
+        "op": "songs"
+      }
+    ],
+    "errors": []
+  },
+  "performance": {
+    "current": {
+      "MUSIC_CHAT_PERF": [
+        {
+          "history": 5000,
+          "library": 1000,
+          "beforeTypingMs": 53,
+          "musicTypingMs": 34,
+          "progressBubbleMutations": 0,
+          "mountedBubbles": 36
+        }
+      ]
+    },
+    "beforeFix": {
+      "MUSIC_SEEK_WRITES": [
+        {
+          "writes": 82,
+          "position": 7.9
+        }
+      ]
+    },
+    "afterFix": {
+      "MUSIC_SEEK_WRITES": [
+        {
+          "writes": 2,
+          "position": 7.9
+        }
+      ],
+      "MUSIC_IMPORT_PERF": [
+        {
+          "count": 100,
+          "importMs": 1328,
+          "mounted": 50
+        },
+        {
+          "count": 500,
+          "importMs": 719,
+          "mounted": 50
+        },
+        {
+          "count": 1000,
+          "importMs": 721,
+          "mounted": 50
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 6,
+      "name": "标准单文件ZIP可由Python解压，全部数据及资源保留，默认不加密不包含Key",
+      "status": "passed",
+      "durationMs": 8385,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 7,
+      "name": "标准AES-256 ZIP密码正确才可解密，错误密码不改变原库，不包含API Key",
+      "status": "passed",
+      "durationMs": 6424,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 8,
+      "name": "ZIP损坏、缺少内部文件、未知文件、路径穿越及声明异常均拒绝，不写当前数据库",
+      "status": "passed",
+      "durationMs": 7607,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 16,
+      "name": "压缩输出大小防护、不完整片段、取消与弱密码均安全拒绝",
+      "status": "passed",
+      "durationMs": 4884,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 17,
+      "name": "ZIP手机流程 375px：单次保存、读回预览、确认前不替换数据及分享状态准确",
+      "status": "passed",
+      "durationMs": 15361,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 17,
+      "name": "ZIP手机流程 390px：单次保存、读回预览、确认前不替换数据及分享状态准确",
+      "status": "passed",
+      "durationMs": 14587,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 17,
+      "name": "ZIP手机流程 430px：单次保存、读回预览、确认前不替换数据及分享状态准确",
+      "status": "passed",
+      "durationMs": 18906,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 18,
+      "name": "旧工具确认密码，加密ZIP仍可在主界面校验读回",
+      "status": "passed",
+      "durationMs": 14497,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 26,
+      "name": "多份内部数据完整封装，内容摘要不匹配即拒绝，自动取消不返回半份文件",
+      "status": "passed",
+      "durationMs": 10152,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "backup-zip.spec.ts",
+      "line": 27,
+      "name": "拒绝弱加密声明；分享取消不会声称已保存",
+      "status": "passed",
+      "durationMs": 7258,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 3,
+      "name": "纯函数：自然句、换行、动作与混合语言分段且逐字保真",
+      "status": "passed",
+      "durationMs": 5933,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 98,
+      "name": "旧消息分组显示、用户不拆、单版本隐藏，多版本整组更新并持久化原文",
+      "status": "passed",
+      "durationMs": 13668,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 154,
+      "name": "长按任意片段复制和编辑完整消息，删除仅作用于所选气泡并保留历史原文",
+      "status": "passed",
+      "durationMs": 14573,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 232,
+      "name": "2.3.4.3 短句直接分泡、连续标点闭合引号、动作及空白保真",
+      "status": "passed",
+      "durationMs": 3019,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 286,
+      "name": "2.3.4.3 真机案例在 AI 显示两个气泡，用户仍为单气泡",
+      "status": "passed",
+      "durationMs": 9069,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 298,
+      "name": "独立标点行必须单独成气泡，后续正文另成气泡",
+      "status": "passed",
+      "durationMs": 2684,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 315,
+      "name": "独立问号气泡按字符收缩宽度，不随正文气泡拉伸",
+      "status": "passed",
+      "durationMs": 7398,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 325,
+      "name": "独立省略号及省略号感叹号必须各自成泡，且保留原文",
+      "status": "passed",
+      "durationMs": 6150,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "bubbles.spec.ts",
+      "line": 346,
+      "name": "字面反斜杠n不是换行，原文仍逐字保留",
+      "status": "passed",
+      "durationMs": 3486,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 19,
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 openai-compatible",
+      "status": "failed",
+      "durationMs": 10606,
+      "errorHeading": "Error: expect(received).not.toContain(expected) // indexOf",
+      "errorExcerpt": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"ONE_ONLY_LORE\"\nReceived string:        \"{\\\"model\\\":\\\"mock\\\",\\\"messages\\\":[{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\\\\n\\\\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\\\"},{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\\\"},{\\\"role\\\":\\\"system\\\",\\\"content\\\":\\\"<personaDescrip"
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 19,
+      "name": "最终请求：人物卡完整、当前行动在末尾、Daily/World/角色/记忆作用域隔离 gemini",
+      "status": "failed",
+      "durationMs": 8460,
+      "errorHeading": "Error: expect(received).not.toContain(expected) // indexOf",
+      "errorExcerpt": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"ONE_ONLY_LORE\"\nReceived string:        \"{\\\"systemInstruction\\\":{\\\"parts\\\":[{\\\"text\\\":\\\"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\\\\n\\\\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\\\\n\\\\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\\\\n\\\\n<personaDescription>\\\\nThe user's name is 你.\\\\n</personaDescription>\\\\n\\\\n<charDescription>\\\\nYou are 离"
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 44,
+      "name": "确定性旧请求契约：基础提示/角色顺序不变；Story配置、节点及选项变化不影响World/Daily请求",
+      "status": "passed",
+      "durationMs": 4698,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 61,
+      "name": "有效历史、选中回复版本及分支切换决定请求，不读取另一分支未来",
+      "status": "passed",
+      "durationMs": 5954,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 72,
+      "name": "ABCD来源分别标记世界书、记忆、历史与模型原始输出；不删改输出",
+      "status": "passed",
+      "durationMs": 5920,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 85,
+      "name": "无ABCD输入时模型自行输出四项：诊断保留原始输出特征，不虚报Story污染",
+      "status": "passed",
+      "durationMs": 5108,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 93,
+      "name": "Story实际生成保留结构协议且不读取Daily/World聊天记忆 openai-compatible",
+      "status": "passed",
+      "durationMs": 5117,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 93,
+      "name": "Story实际生成保留结构协议且不读取Daily/World聊天记忆 gemini",
+      "status": "passed",
+      "durationMs": 5217,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-context-regression.spec.ts",
+      "line": 104,
+      "name": "真实时间：隔夜不清空话题记忆，也不强制重置场景",
+      "status": "passed",
+      "durationMs": 6249,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-snapshot-metadata.spec.ts",
+      "line": 3,
+      "name": "相同消息保留DOM，租约元数据更新立即解锁输入和重试",
+      "status": "passed",
+      "durationMs": 8198,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 68,
+      "name": "同角色三空间真实请求上下文隔离、持久化、截断及删除范围",
+      "status": "passed",
+      "durationMs": 12106,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 151,
+      "name": "无世界创建基础角色、无 API 引导、失败保留消息和重试、刷新记录",
+      "status": "passed",
+      "durationMs": 16162,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 254,
+      "name": "v2 到 v3 保留所有旧表与凭据并只创建旧角色关联",
+      "status": "passed",
+      "durationMs": 6497,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 384,
+      "name": "API 选择优先级、停用不静默回退和重复会话唯一",
+      "status": "passed",
+      "durationMs": 4323,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 425,
+      "name": "世界专属资料可编辑，共用基础角色不复制",
+      "status": "passed",
+      "durationMs": 10360,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 463,
+      "name": "并发发送受保护，取消与删除会话不产生孤立回复",
+      "status": "passed",
+      "durationMs": 8049,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat.spec.ts",
+      "line": 538,
+      "name": "旧版本桥接不降级原库，v10桥接完整读取且聊天与旧数据不变",
+      "status": "passed",
+      "durationMs": 5348,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 21,
+      "name": "AI 动作边界逐字保留，用户同文不拆 \"\"",
+      "status": "passed",
+      "durationMs": 4939,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 21,
+      "name": "AI 动作边界逐字保留，用户同文不拆 \"\\n\"",
+      "status": "passed",
+      "durationMs": 5370,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 21,
+      "name": "AI 动作边界逐字保留，用户同文不拆 \"\\n\\n\\n\"",
+      "status": "passed",
+      "durationMs": 5390,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 31,
+      "name": "英文动作、普通括号、跨 chunk 与旧删除引用兼容",
+      "status": "passed",
+      "durationMs": 4526,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 42,
+      "name": "实际页面 AI 三泡、用户一泡、刷新保持一条完整原文及图片关联",
+      "status": "passed",
+      "durationMs": 10939,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 54,
+      "name": "openai-compatible 实际请求结束原因、手动续接同消息、保持原始版本和用户草稿",
+      "status": "passed",
+      "durationMs": 6455,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 54,
+      "name": "gemini 实际请求结束原因、手动续接同消息、保持原始版本和用户草稿",
+      "status": "passed",
+      "durationMs": 7028,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 68,
+      "name": "续接失败、重复点击、分支改变及不完整文本不冒充成功",
+      "status": "passed",
+      "durationMs": 4963,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 76,
+      "name": "SSE 跨 UTF8/括号边界、网络中断、未确认结束及输出限制保留所有增量",
+      "status": "passed",
+      "durationMs": 3815,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 85,
+      "name": "Daily 恢复原有回复长度请求：无新增简洁指导，人设与用户长内容要求完整保留",
+      "status": "failed",
+      "durationMs": 5449,
+      "errorHeading": "Error: expect(received).not.toContain(expected) // indexOf",
+      "errorExcerpt": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"即时通讯\"\nReceived string:        \"你正在进行角色扮演。遵循角色资料回应用户。只使用本会话提供的资料，不声称知道其他聊天空间的经历。\n\n角色生成约束（全局）：角色资料、说话方式、世界书和历史记忆只用于理解已确立的事实与人物行为逻辑，不是必须在回复里逐条展示的素材。人设里的具体细节可以在当前互动确实相关时自然地用进回复，不用刻意回避，也不要为了证明人设而堆砌；外貌、身高、眼睛、痣、气质等静态标签，只有在当前互动确实相关时才自然提及，不要为了证明人设而额外加入描写。不得擅自补写资料和当前剧情没有确立的具体事实，包括新人物、既往经历、关系进展、秘密、物品、地点、时间、承诺及用户的行为、心理或台词；不能把猜测写成既成事实。可以基于已有事实与当轮互动进行合理的即时反应、对话和剧情推进，但新增情节必须作为当下发生的行为自然展开，不得伪装成此前已存在的设定。优先回应用户当前输入，避免无关外貌描写、模板化心理旁白、重复动作与刻意加戏；一句话足够时无需扩写。特别注意跨轮次的描写重复：参考近期角色回复，已经描写过的静态外貌特征（例如眼睛的具体颜色、发色、身高、痣）不要在后续回复中反复重新介绍，也不要通过换同义词、换比喻或换句式重复。眼神、动作和情绪可以自然变化，但不必每次附带眼睛颜色、嗓音质感、喉结或耳根等固定标签；除非用户主动提及、情节确实需要辨认该特征，或该特征发生了与当前情节有关的变化。避免每条回复都堆砌相似的微表情、身体细节和华丽修饰；优先通过有信息量的对话、具体行动及符合人物性格的反应表现角色。反重复只约束无必要的表达频率，不得改变或抹除角色既定外貌事实、身份、关系、动机、性格矛盾、行为边界与说话风格；人物特有的称呼、口头禅、语气、幽默、哄人方式及符合情境的亲密互动可以自然保留，不要为了避免重复而把角色写得冷淡、机械、失去辨识度。角色的既定事实保持一致，表达方式随当下情境自然变化。\n\n心声与回复联合生成协议：请根据当前角色的人格、说话方式、世界专属设定及规则、已发生剧情、双方关系、角色已知信息和用户刚刚的行动，构建本轮角色一致的情绪、动机、取舍与行动。由同一人物状态共同决定角色说出口的台词/动作，以及没有说出口的心理活动；心声须解释、补充或有意反衬当轮言行，而不是在回复完成后凭空补一段情绪。先输出自然完整的角色回复，再于末尾输出 [心声]该角色此刻未说出口的内心独白[/心声]。不得泄露角色未知信息、跨空间经历，不得擅自改写既有事实、秘密或关系；不要套用甜宠模板，不要强加爱意、嫉妒或占有欲，冷漠、算计、犹豫或无所谓也可以是真实心声。心声是原创角色叙事，不是模型的内部推理过程；不输出数值指标。心声不超过150字，正文不出现心声标签。\n"
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 92,
+      "name": "正常未闭合括号不推断中断；HTTP/网络失败保留用户消息且不自动重试",
+      "status": "passed",
+      "durationMs": 3389,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 98,
+      "name": "中断标记及原文完整 ZIP 往返，不改变数据库版本或用户历史",
+      "status": "passed",
+      "durationMs": 3853,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 108,
+      "name": "续接精确去重与无新内容拒绝；不擅自补括号或改写前文",
+      "status": "passed",
+      "durationMs": 1783,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 112,
+      "name": "SSE 传输未结束的真实服务保存部分原文，不伪报正常完成",
+      "status": "passed",
+      "durationMs": 3909,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 118,
+      "name": "传输收到部分文本后超时，通过服务层保留断点并标为中断",
+      "status": "passed",
+      "durationMs": 2306,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 132,
+      "name": "续接期间路径改变，迟到结果不能覆盖任何分支",
+      "status": "passed",
+      "durationMs": 1810,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 140,
+      "name": "动作之间的纯标点、环境和心理片段逐字保留；说明括号不误拆",
+      "status": "passed",
+      "durationMs": 931,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 144,
+      "name": "恢复原有篇幅行为仍保留预算安全：接近上限的人设与当前消息完整保留",
+      "status": "passed",
+      "durationMs": 1120,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "daily-reply-integrity.spec.ts",
+      "line": 148,
+      "name": "手动续接保留未发送的图片与文字，图片不误入续接请求",
+      "status": "passed",
+      "durationMs": 1986,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 34,
+      "name": "返回列表、进入另一聊天及重进原聊天不取消或重复请求；两份结果分别保存",
+      "status": "passed",
+      "durationMs": 18628,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 44,
+      "name": "组件卸载、桌面/设置切换及页面可见性变化保留任务，重挂载读取共享状态",
+      "status": "passed",
+      "durationMs": 8136,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 53,
+      "name": "切换剧本世界不取消日常生成，不向当前世界串写；返回原空间读取完成回复",
+      "status": "passed",
+      "durationMs": 10068,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 60,
+      "name": "重进后主动停止取消原任务，迟到响应不保存；无自动重试",
+      "status": "passed",
+      "durationMs": 7134,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 66,
+      "name": "分支切换取消旧路径任务，迟到回复不能进入新路径或伪报成功",
+      "status": "passed",
+      "durationMs": 9116,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 74,
+      "name": "离开页面时网络失败保留已存消息，返回显示失败并仅手动重试",
+      "status": "passed",
+      "durationMs": 7759,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 80,
+      "name": "刷新丢失运行进程时显示未确认状态，不重发；明确停止后才能手动恢复",
+      "status": "passed",
+      "durationMs": 6958,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 85,
+      "name": "应用级重复启动守卫及历史重新生成仍只保存一个新版本，预览不重复调用",
+      "status": "passed",
+      "durationMs": 4218,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 91,
+      "name": "遗留请求租约到期后明确显示中断可能性，保持消息且不自动调用API",
+      "status": "passed",
+      "durationMs": 2923,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 100,
+      "name": "保存事务交出的路径身份稳定；后台超时保留用户消息且不重试、不伪报完成",
+      "status": "timedOut",
+      "durationMs": 60044,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 106,
+      "name": "聊天UI重新生成使用共享任务，停止后仍保留未发送的图片与文字草稿",
+      "status": "passed",
+      "durationMs": 3490,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 112,
+      "name": "重新生成离开后失败只更新原任务状态，不把旧页面错误显示到另一聊天",
+      "status": "passed",
+      "durationMs": 4876,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "generation-tasks.spec.ts",
+      "line": 118,
+      "name": "连续发送保存尚未完成时切换聊天，迟到保存回调不刷新或覆盖新聊天状态",
+      "status": "passed",
+      "durationMs": 3360,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 5,
+      "name": "heart voice is separated from dialogue in one model response",
+      "status": "passed",
+      "durationMs": 18,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 10,
+      "name": "truncated metadata never leaks into visible dialogue",
+      "status": "passed",
+      "durationMs": 1,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 13,
+      "name": "voice-only and truncated blocks never become dialogue",
+      "status": "passed",
+      "durationMs": 3,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 18,
+      "name": "ordinary replies without heart metadata are unchanged",
+      "status": "passed",
+      "durationMs": 1,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 21,
+      "name": "bare heart-voice prefix at line start is extracted into the heart column",
+      "status": "passed",
+      "durationMs": 12,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 26,
+      "name": "heart-voice words inside normal dialogue are never mistaken for the label",
+      "status": "passed",
+      "durationMs": 8,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "heart-voice.spec.ts",
+      "line": 30,
+      "name": "heart voice is only mounted after the first bubble",
+      "status": "passed",
+      "durationMs": 2,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 4,
+      "name": "日常全局世界书超预算时不中断聊天",
+      "status": "failed",
+      "durationMs": 5492,
+      "errorHeading": "Error: expect(received).toBe(expected) // Object.is equality",
+      "errorExcerpt": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 0\nReceived: 1\n\n  15 |  });\n  16 |  expect(result.text).toContain('后半段：不得替用户决定行动');\n> 17 |  expect(result.overflowCount).toBe(0);\n     |                               ^"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 22,
+      "name": "常驻世界书优先保留完整规则片段，超预算不中断",
+      "status": "failed",
+      "durationMs": 5366,
+      "errorHeading": "Error: expect(received).toContainEqual(expected) // deep equality",
+      "errorExcerpt": "Error: expect(received).toContainEqual(expected) // deep equality\n\nExpected value: {\"completeness\": \"partial\", \"id\": \"large\", \"reason\": \"injected\"}\nReceived array: [{\"completeness\": \"full\", \"id\": \"large\", \"reason\": \"injected\"}, {\"completeness\": \"full\", \"id\": \"small\", \"reason\": \"injected\"}]\n\n  33 |  expect(result.entries[0]?.id).toBe('large');\n  34 |  expect(result.entries[0]?.content).toContain('必须遵守规则一。');\n> 35 |  expect(result.reasons).toContainEqual({id:'large',reason:'injected',completeness:'partial'});\n     |                         ^"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 39,
+      "name": "世界书优先级与完整性：高优先级先占预算，部分注入可诊断",
+      "status": "failed",
+      "durationMs": 5424,
+      "errorHeading": "Error: expect(received).toEqual(expected) // deep equality",
+      "errorExcerpt": "Error: expect(received).toEqual(expected) // deep equality\n\n- Expected  - 0\n+ Received  + 1\n\n  Array [\n    \"high\",\n+   \"low\",\n  ]"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 56,
+      "name": "世界书限制条件不能脱离主规则单独注入",
+      "status": "failed",
+      "durationMs": 4091,
+      "errorHeading": "Error: expect(received).not.toContain(expected) // indexOf",
+      "errorExcerpt": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"不能替用户决定行动\"\nReceived string:        \"角色可以主动提出建议。但是不能替用户决定行动。角色喜欢喝茶。\"\n\n  64 |   };\n  65 |  });\n> 66 |  expect(result.short).not.toContain('不能替用户决定行动');\n     |                           ^"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 70,
+      "name": "独立段落的禁止规则不被错误合并到上一段",
+      "status": "failed",
+      "durationMs": 4350,
+      "errorHeading": "Error: expect(received).not.toContain(expected) // indexOf",
+      "errorExcerpt": "Error: expect(received).not.toContain(expected) // indexOf\n\nExpected substring: not \"角色喜欢喝茶。\"\nReceived string:        \"角色喜欢喝茶。\n\n不得改变人物核心性格。\"\n\n  75 |  });\n  76 |  expect(result).toContain('不得改变人物核心性格。');"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 80,
+      "name": "预算容得下完整段落时不拆散隐含的性格限制",
+      "status": "failed",
+      "durationMs": 3346,
+      "errorHeading": "Error: expect(received).toBe(expected) // Object.is equality",
+      "errorExcerpt": "Error: expect(received).toBe(expected) // Object.is equality\n\n- Expected  - 0\n+ Received  + 2\n\n  角色说话常带玩笑。真正生气时会沉默，不会突然变得刻薄。\n+\n+ 他喜欢晴天。\n"
+    },
+    {
+      "file": "lore-atomic-injection.spec.ts",
+      "line": 91,
+      "name": "关键词不能跨两条消息拼接触发世界书",
+      "status": "passed",
+      "durationMs": 4420,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "line": 9,
+      "name": "iPhone 点击明确导入按钮触发文件选择器并预览确认",
+      "status": "timedOut",
+      "durationMs": 60036,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "line": 65,
+      "name": "完整编辑器保存、折叠摘要、复制、非法正则提示和普通 v4 默认值",
+      "status": "timedOut",
+      "durationMs": 60215,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "line": 146,
+      "name": "纯函数激活、稳定排序、概率边界、正则安全、位置与扫描深度独立",
+      "status": "timedOut",
+      "durationMs": 60160,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "line": 332,
+      "name": "最终 API 请求保留 Role，Gemini 安全降级并保留位置内容",
+      "status": "timedOut",
+      "durationMs": 60326,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-editor.spec.ts",
+      "line": 393,
+      "name": "明确角色不支持时安全降级一次，异常正则不会冻结聊天",
+      "status": "timedOut",
+      "durationMs": 60310,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-fold.spec.ts",
+      "line": 51,
+      "name": "默认折叠、开关独立、展开状态不因持久化丢失，刷新仍保留启停",
+      "status": "timedOut",
+      "durationMs": 60049,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-fold.spec.ts",
+      "line": 155,
+      "name": "搜索筛选、分页、书复制与二次确认删除，筛选不清除展开状态",
+      "status": "timedOut",
+      "durationMs": 60184,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-fold.spec.ts",
+      "line": 219,
+      "name": "导入后仍折叠，禁用后 Prompt 立即不注入且绑定和条目不变",
+      "status": "timedOut",
+      "durationMs": 60064,
+      "errorHeading": "Test timeout of 60000ms exceeded.",
+      "errorExcerpt": "Test timeout of 60000ms exceeded."
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 4,
+      "name": "统一原版最近10条扫描；旧触发与AI开关仅保留元数据",
+      "status": "passed",
+      "durationMs": 1124,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 18,
+      "name": "常驻独立、禁用/概率/辅助条件/预算诊断及元数据保真",
+      "status": "passed",
+      "durationMs": 1224,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 31,
+      "name": "新旧Native与ST导入、导出往返保留模式；失败不写入",
+      "status": "passed",
+      "durationMs": 931,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 43,
+      "name": "外部导入的 insertion_order 不再写入 priority，保留在 rawMetadata 供排序",
+      "status": "passed",
+      "durationMs": 1193,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 54,
+      "name": "真实上下文、正则来源、停用及角色/世界隔离，历史记录不变",
+      "status": "passed",
+      "durationMs": 1008,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 75,
+      "name": "手机编辑器默认即时、旧条目历史可排除AI，诊断可读且不持久化",
+      "status": "passed",
+      "durationMs": 3382,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 86,
+      "name": "常驻与关键词按优先级排序；旧字符预算不能裁剪正文",
+      "status": "passed",
+      "durationMs": 731,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 105,
+      "name": "长篇关键词命中后正文完整保留，不按相关片段裁剪",
+      "status": "passed",
+      "durationMs": 925,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "lore-trigger.spec.ts",
+      "line": 121,
+      "name": "Gemini 单系统指令序列化保留常驻资料和会话内容",
+      "status": "passed",
+      "durationMs": 1033,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 5,
+      "name": "实际模型请求作用域隔离、核心长期注入、短期不重复 openai-compatible",
+      "status": "passed",
+      "durationMs": 1241,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 5,
+      "name": "实际模型请求作用域隔离、核心长期注入、短期不重复 gemini",
+      "status": "passed",
+      "durationMs": 1404,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 6,
+      "name": "outgoing request trace counts core and long facts without storing their text",
+      "status": "passed",
+      "durationMs": 1002,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 32,
+      "name": "世界分叉继承、父未来隔离、删除与历史重新生成边界",
+      "status": "passed",
+      "durationMs": 1055,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 33,
+      "name": "预算优先核心、相关长期与确定排序；JSON逃逸及完整边界",
+      "status": "passed",
+      "durationMs": 868,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 34,
+      "name": "无记忆与读取失败安全降级，诊断无正文/原始异常，无跨作用域回退",
+      "status": "passed",
+      "durationMs": 1045,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 35,
+      "name": "世界书、时间、引用、图片与记忆共存于实际请求 openai-compatible",
+      "status": "passed",
+      "durationMs": 902,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 35,
+      "name": "世界书、时间、引用、图片与记忆共存于实际请求 gemini",
+      "status": "passed",
+      "durationMs": 2423,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-context.spec.ts",
+      "line": 36,
+      "name": "长人设不挤掉完整当前输入；记忆仍遵守独立Token预算且不截断事实",
+      "status": "passed",
+      "durationMs": 1580,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-integrity.spec.ts",
+      "line": 5,
+      "name": "零相关长期不注入，核心独立优先；空查询不补入长期记忆",
+      "status": "passed",
+      "durationMs": 1250,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-integrity.spec.ts",
+      "line": 17,
+      "name": "否定、主体、数字、时间及后置条件完整保留；超预算整条跳过不截断",
+      "status": "passed",
+      "durationMs": 945,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "memory-integrity.spec.ts",
+      "line": 31,
+      "name": "预算边界不截断单条 JSON 事实，数据库原始记忆与版本不变",
+      "status": "passed",
+      "durationMs": 1089,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "presentation-assets.spec.ts",
+      "line": 3,
+      "name": "全局重载只加载被界面引用的聊天图片，保留全部数据库资源及稳定引用",
+      "status": "passed",
+      "durationMs": 934,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "presentation-assets.spec.ts",
+      "line": 17,
+      "name": "动态高度索引保持精确前缀和及边界查找",
+      "status": "passed",
+      "durationMs": 913,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "presentation-assets.spec.ts",
+      "line": 18,
+      "name": "旧会话索引预览与完整路径一致：同时间排序、有效版本、忽略系统及用户伪版本",
+      "status": "passed",
+      "durationMs": 1208,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "request-diagnostics.spec.ts",
+      "line": 8,
+      "name": "默认关闭，启用时只存脱敏元数据；诊断不改变请求、记忆或持久化内容",
+      "status": "passed",
+      "durationMs": 975,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "request-diagnostics.spec.ts",
+      "line": 21,
+      "name": "世界书触发、重复内容、插入角色/位置、跳过原因及预算可追踪，不自动去重或改写",
+      "status": "failed",
+      "durationMs": 1159,
+      "errorHeading": "Error: expect(received).toHaveLength(expected)",
+      "errorExcerpt": "Error: expect(received).toHaveLength(expected)\n\nExpected length: 5\nReceived length: 6\nReceived array:  [{\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"before-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 0, \"duplicateOf\": 11, \"position\": \"after-conversation\", \"role\": \"assistant\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 22, \"choiceProtocolHint\": false, \"depth\": 1, \"position\": \"at-depth\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 20, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 28, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}, {\"abcdLabels\": 0, \"chars\": 19, \"choiceProtocolHint\": false, \"depth\": 0, \"position\": \"after-profile\", \"role\": \"system\", \"scope\": \"global\", \"source\": \"lore\"}]\n\n  35 |   await db.messages.put({id:'current',conversationId:id,role:'user',content:'我今天去上班',createdAt:1});const messages=await buildContext((await db.conversations.get(id))!);return {record:getRequestDiagnostics().at(-1),messages};\n  36 |  },id);\n> 37 |  const trace=r.record!;expect(trace.sources.filter(s=>s.source==='lore')).to"
+    },
+    {
+      "file": "request-diagnostics.spec.ts",
+      "line": 41,
+      "name": "最终Provider角色变换及一次旧式role降级可观察；无额外重试、Key/URL/模型/错误正文不进入日志",
+      "status": "passed",
+      "durationMs": 1302,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "request-diagnostics.spec.ts",
+      "line": 52,
+      "name": "内存只保留20次请求，来源超限有明确截断计数；失败只有类别和状态码",
+      "status": "passed",
+      "durationMs": 2583,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "request-diagnostics.spec.ts",
+      "line": 62,
+      "name": "390px脱敏面板按需展开、可复制，不主动抢输入焦点或改变页面滚动",
+      "status": "passed",
+      "durationMs": 2186,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 5,
+      "name": "openai-compatible 目标篇幅进入最终请求、Token 参数保持、短输出计数而不付费补字",
+      "status": "passed",
+      "durationMs": 1017,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 5,
+      "name": "openai 目标篇幅进入最终请求、Token 参数保持、短输出计数而不付费补字",
+      "status": "passed",
+      "durationMs": 1267,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 5,
+      "name": "gemini 目标篇幅进入最终请求、Token 参数保持、短输出计数而不付费补字",
+      "status": "passed",
+      "durationMs": 1355,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 12,
+      "name": "实际生成20轮仍带早期事实和未完成伏笔；撤回与重生只从有效路径重建",
+      "status": "passed",
+      "durationMs": 2820,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 25,
+      "name": "异常 length 保留原始接收文本于本地失败副本，不伪造节点或重试",
+      "status": "passed",
+      "durationMs": 1632,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 25,
+      "name": "异常 sse 保留原始接收文本于本地失败副本，不伪造节点或重试",
+      "status": "passed",
+      "durationMs": 1310,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 31,
+      "name": "本地摘录保持原文否定和条件，不擅自总结；上下文在统一输入预算内，不修改旧节点",
+      "status": "passed",
+      "durationMs": 973,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 34,
+      "name": "失败副本和有效历史 overwrite 恢复后摘录一致、无需生成或迁移",
+      "status": "passed",
+      "durationMs": 2940,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 34,
+      "name": "失败副本和有效历史 merge 恢复后摘录一致、无需生成或迁移",
+      "status": "passed",
+      "durationMs": 4526,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 39,
+      "name": "早期关系与后续兑现更新共同保留、原文排序，不把承诺或计划改写为事实",
+      "status": "passed",
+      "durationMs": 2146,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 43,
+      "name": "openai-compatible 完整 SSE 正常完成，缺少usage不虚构输出Token数",
+      "status": "passed",
+      "durationMs": 1664,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 43,
+      "name": "gemini 完整 SSE 正常完成，缺少usage不虚构输出Token数",
+      "status": "passed",
+      "durationMs": 1668,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 46,
+      "name": "openai-compatible SSE usage 只记录实际数字，不泄露正文",
+      "status": "passed",
+      "durationMs": 1767,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 46,
+      "name": "gemini SSE usage 只记录实际数字，不泄露正文",
+      "status": "passed",
+      "durationMs": 1594,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-depth.spec.ts",
+      "line": 49,
+      "name": "未完成副本永不进入下一次请求或长期摘录，手动重试成功后清理副本",
+      "status": "passed",
+      "durationMs": 1976,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 18,
+      "name": "txt/invalid 上传至开场、连续游戏、重生回溯、刷新与跨浏览器存档，无审核依赖",
+      "status": "passed",
+      "durationMs": 14486,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 18,
+      "name": "md/plain 上传至开场、连续游戏、重生回溯、刷新与跨浏览器存档，无审核依赖",
+      "status": "passed",
+      "durationMs": 14309,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 18,
+      "name": "docx/none 上传至开场、连续游戏、重生回溯、刷新与跨浏览器存档，无审核依赖",
+      "status": "passed",
+      "durationMs": 14077,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 27,
+      "name": "模型超时不锁向导，暂停中的整理可直接离开，未完成配置不影响原文创建",
+      "status": "passed",
+      "durationMs": 3566,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 30,
+      "name": "未完成的旧人工审核、损坏智能结果、旧JSON配置均退回原文，创建幂等不受迟到分析改变",
+      "status": "passed",
+      "durationMs": 2270,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 33,
+      "name": "开场输出失败只停在第五步，原文和世界保留；主动重试成功，不回到第一步锁死",
+      "status": "passed",
+      "durationMs": 2912,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 36,
+      "name": "无分析直接继续 390px：按钮、滚动、缩小视口及普通文案",
+      "status": "passed",
+      "durationMs": 3285,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 36,
+      "name": "无分析直接继续 430px：按钮、滚动、缩小视口及普通文案",
+      "status": "passed",
+      "durationMs": 3331,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 39,
+      "name": "整理请求尚未返回时直接下一步，不等待超时，也不把迟到结果带入游戏",
+      "status": "passed",
+      "durationMs": 2735,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 42,
+      "name": "辅助分析数据库不可用时仍可直接创建并生成，不绕过主库和归档完整性检查",
+      "status": "passed",
+      "durationMs": 1914,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 45,
+      "name": "原文模式不强制秘密审核或伪造知情范围；归档被篡改或混入机制仍拒绝",
+      "status": "passed",
+      "durationMs": 1800,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-direct-play.spec.ts",
+      "line": 48,
+      "name": "长文无结构分析可运行，尾部资料随当前行动检索；原文不被上下文预算改写",
+      "status": "passed",
+      "durationMs": 2012,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 7,
+      "name": "明确指令解析：指导覆盖旧人称，否定、例子、NPC说话不误当叙述指令",
+      "status": "passed",
+      "durationMs": 2207,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 12,
+      "name": "引号及归属对白不误判 你推开门。林安说：“我去看看，‘我会回来’是我的承诺。”",
+      "status": "passed",
+      "durationMs": 1458,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 12,
+      "name": "引号及归属对白不误判 你看着门上的“我”字，稍作停留。",
+      "status": "passed",
+      "durationMs": 2062,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 12,
+      "name": "引号及归属对白不误判 你停下脚步。林安说：我来开门。",
+      "status": "passed",
+      "durationMs": 1654,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 12,
+      "name": "引号及归属对白不误判 你停下脚步。林安说：\"I can help. 我来开门。\"",
+      "status": "passed",
+      "durationMs": 1833,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 16,
+      "name": "不能用未闭合引号隐藏第一人称；合法NPC结构化对白单独排除",
+      "status": "passed",
+      "durationMs": 1285,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 20,
+      "name": "openai-compatible 人称偏差只记录，一次请求，单次指导提交后才消耗",
+      "status": "passed",
+      "durationMs": 1928,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 20,
+      "name": "openai 人称偏差只记录，一次请求，单次指导提交后才消耗",
+      "status": "passed",
+      "durationMs": 2577,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 20,
+      "name": "gemini 人称偏差只记录，一次请求，单次指导提交后才消耗",
+      "status": "passed",
+      "durationMs": 3565,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 27,
+      "name": "风格偏差 perspective 不阻断，成功才消耗指导并可备份恢复",
+      "status": "passed",
+      "durationMs": 2203,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 27,
+      "name": "风格偏差 length 不阻断，成功才消耗指导并可备份恢复",
+      "status": "passed",
+      "durationMs": 1735,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 27,
+      "name": "风格偏差 dialogue 不阻断，成功才消耗指导并可备份恢复",
+      "status": "passed",
+      "durationMs": 2218,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 33,
+      "name": "默认篇幅仅为目标不触发补字；显式约1000允许20%范围并只检查body",
+      "status": "passed",
+      "durationMs": 1640,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 37,
+      "name": "有效指导覆盖旧第二人称为 first，不会改写世界设定",
+      "status": "passed",
+      "durationMs": 2536,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 37,
+      "name": "有效指导覆盖旧第二人称为 third，不会改写世界设定",
+      "status": "passed",
+      "durationMs": 3062,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 42,
+      "name": "显式约1000字覆盖详细篇幅目标，不足仅记录且不改变输出Token配置",
+      "status": "passed",
+      "durationMs": 1488,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 47,
+      "name": "自由行动和选项作为尝试完整传递，NPC可合理阻碍，不擅自变成成功或同意",
+      "status": "passed",
+      "durationMs": 2033,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 52,
+      "name": "不可能的量化指导不阻断可玩正文，不自动补字",
+      "status": "passed",
+      "durationMs": 2040,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 56,
+      "name": "单次生成期间 cancel 仍使用同一租约、取消信号和总期限",
+      "status": "passed",
+      "durationMs": 1551,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 56,
+      "name": "单次生成期间 concurrent 仍使用同一租约、取消信号和总期限",
+      "status": "passed",
+      "durationMs": 1845,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 56,
+      "name": "单次生成期间 timeout 仍使用同一租约、取消信号和总期限",
+      "status": "passed",
+      "durationMs": 1887,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 66,
+      "name": "响应返回前指导被另一窗口改动，不得保存或消耗新指导",
+      "status": "passed",
+      "durationMs": 1680,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 71,
+      "name": "可玩结果保存失败后复用，不再次付费；单次指导只在最终保存时消耗",
+      "status": "passed",
+      "durationMs": 2476,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 76,
+      "name": "重生请求失败保留原分支和未来草稿，成功只替换末节点并可撤回",
+      "status": "passed",
+      "durationMs": 1942,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 83,
+      "name": "单次生成的模拟器变更只应用一次，事件状态不被无效正文提前推进",
+      "status": "passed",
+      "durationMs": 2053,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 87,
+      "name": "技术失败 network 不自动重试",
+      "status": "passed",
+      "durationMs": 1376,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 87,
+      "name": "技术失败 invalid 不自动重试",
+      "status": "passed",
+      "durationMs": 1976,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 87,
+      "name": "技术失败 truncated 不自动重试",
+      "status": "passed",
+      "durationMs": 1298,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 87,
+      "name": "技术失败 blocked 不自动重试",
+      "status": "passed",
+      "durationMs": 1849,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 91,
+      "name": "完整合法响应即使结束标记length也不因风格偏差自动重试",
+      "status": "passed",
+      "durationMs": 1828,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 95,
+      "name": "接近输入上限时保持预算，风格偏差不增加第二次请求",
+      "status": "passed",
+      "durationMs": 2012,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-directives.spec.ts",
+      "line": 100,
+      "name": "风格检查器异常不影响完整节点提交，也不产生第二次请求",
+      "status": "passed",
+      "durationMs": 1635,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 4,
+      "name": "HTTP200非JSON外层响应不能误报网络错误，显示响应阶段诊断",
+      "status": "passed",
+      "durationMs": 1654,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：认证，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 4105,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：余额，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 4265,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：频率，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 3878,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：未知429不猜余额，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 4575,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：未知403不猜安全拦截，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 3266,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：服务端异常，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 2315,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：网络无响应，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 3704,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：模型空文本，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 5660,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：输出截断，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 6595,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：缺少一个选项，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 5376,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：正文JSON未闭合不能猜截断，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 4680,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：安全拦截，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 5207,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 25,
+      "name": "完整生成链路分类：错误响应字段类型，失败不推进也不重试",
+      "status": "passed",
+      "durationMs": 5886,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 33,
+      "name": "全局API未配置时不发出请求、不修改世界或草稿",
+      "status": "passed",
+      "durationMs": 3723,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 33,
+      "name": "全局API无效时不发出请求、不修改世界或草稿",
+      "status": "passed",
+      "durationMs": 2802,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 39,
+      "name": "openai-compatible错误详情在第五步及刷新后可见，手动确认才重试，成功清除旧错误",
+      "status": "passed",
+      "durationMs": 8287,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 39,
+      "name": "gemini错误详情在第五步及刷新后可见，手动确认才重试，成功清除旧错误",
+      "status": "passed",
+      "durationMs": 8247,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 49,
+      "name": "第五步API认证失败不显示原始服务错误/密钥，HTTP与固定服务代码可查看",
+      "status": "passed",
+      "durationMs": 3748,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 53,
+      "name": "Story只使用已选全局默认，不误用角色/会话绑定；切换后的开场使用完整新配置",
+      "status": "passed",
+      "durationMs": 2973,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 60,
+      "name": "超时明确记录且不推进、不自动重发，迟到响应不能保存",
+      "status": "passed",
+      "durationMs": 3145,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 71,
+      "name": "Gemini畸形响应字段不误报网络，诊断仅包含安全标量",
+      "status": "passed",
+      "durationMs": 2901,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 77,
+      "name": "安全诊断随ZIPoverwrite往返，旧会话兼容，拒绝额外敏感字段",
+      "status": "passed",
+      "durationMs": 4520,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-failure.spec.ts",
+      "line": 77,
+      "name": "安全诊断随ZIPmerge往返，旧会话兼容，拒绝额外敏感字段",
+      "status": "passed",
+      "durationMs": 4932,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 5,
+      "name": "openai-compatible 单次指导失败保留，成功才消耗，不重复请求",
+      "status": "passed",
+      "durationMs": 3770,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 5,
+      "name": "gemini 单次指导失败保留，成功才消耗，不重复请求",
+      "status": "passed",
+      "durationMs": 4692,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 17,
+      "name": "持续指导可编辑停用，篇幅设置保留指导，世界及普通聊天隔离",
+      "status": "passed",
+      "durationMs": 2064,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 29,
+      "name": "事务写入失败回滚单次消耗，指导保存不推进主线",
+      "status": "passed",
+      "durationMs": 3216,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 35,
+      "name": "生成租约期间阻止编辑，强制变更使旧响应失效且不消耗新指导",
+      "status": "passed",
+      "durationMs": 3161,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 43,
+      "name": "390px 单一导航、长选项抽屉、指导编辑及键盘安全区域",
+      "status": "passed",
+      "durationMs": 7021,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 57,
+      "name": "指导编辑捕获旧版本，不静默覆盖其他窗口的新设置",
+      "status": "passed",
+      "durationMs": 4475,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 62,
+      "name": "指导设置 v7 ZIP overwrite 保留且恢复不触发模型",
+      "status": "passed",
+      "durationMs": 9564,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 62,
+      "name": "指导设置 v7 ZIP merge 保留且恢复不触发模型",
+      "status": "passed",
+      "durationMs": 9089,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-guidance.spec.ts",
+      "line": 68,
+      "name": "玩家自由行动与剧情指导同时传入：指令优先于模型默认偏好",
+      "status": "passed",
+      "durationMs": 3662,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 13,
+      "name": "重新生成沿用已提交choice，排除旧正文/未来草稿，替换后可撤回且不串世界",
+      "status": "passed",
+      "durationMs": 5031,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 13,
+      "name": "重新生成沿用已提交custom，排除旧正文/未来草稿，替换后可撤回且不串世界",
+      "status": "passed",
+      "durationMs": 4183,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 24,
+      "name": "首回合撤回安全拒绝；重生开场不包含旧正文；旧版行动引用可重生",
+      "status": "passed",
+      "durationMs": 3900,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 28,
+      "name": "重生http失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "durationMs": 6375,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 28,
+      "name": "重生network失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "durationMs": 5321,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 28,
+      "name": "重生invalid失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "durationMs": 5507,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 28,
+      "name": "重生storage失败保留原剧情/未来草稿/指导，不自动重试",
+      "status": "passed",
+      "durationMs": 6399,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 34,
+      "name": "撤回失败事务回滚，过期界面不能再次撤回，ZIP保持有效路径",
+      "status": "passed",
+      "durationMs": 4985,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 39,
+      "name": "多标签重生共用租约；撤回拒绝进行中任务，失效租约的迟到响应不能覆盖撤回",
+      "status": "passed",
+      "durationMs": 7933,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 47,
+      "name": "最新卡片内12px左右操作、选中色保留、撤回刷新/重生失败与防双击 375",
+      "status": "passed",
+      "durationMs": 14203,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 47,
+      "name": "最新卡片内12px左右操作、选中色保留、撤回刷新/重生失败与防双击 390",
+      "status": "passed",
+      "durationMs": 12892,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 47,
+      "name": "最新卡片内12px左右操作、选中色保留、撤回刷新/重生失败与防双击 430",
+      "status": "passed",
+      "durationMs": 12115,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 56,
+      "name": "长历史连续撤回仍可见首回合与选择，不丢更早路径",
+      "status": "passed",
+      "durationMs": 6790,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 62,
+      "name": "重生期间definition变化，迟到结果不覆盖现有剧情",
+      "status": "passed",
+      "durationMs": 2639,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-operations.spec.ts",
+      "line": 62,
+      "name": "重生期间node变化，迟到结果不覆盖现有剧情",
+      "status": "passed",
+      "durationMs": 4926,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 6,
+      "name": "1024聊天配置不限制开场/推进/重生：openai-compatible/default",
+      "status": "passed",
+      "durationMs": 3421,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 6,
+      "name": "1024聊天配置不限制开场/推进/重生：openai/default",
+      "status": "passed",
+      "durationMs": 4087,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 6,
+      "name": "1024聊天配置不限制开场/推进/重生：gemini/default",
+      "status": "passed",
+      "durationMs": 3806,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 6,
+      "name": "1024聊天配置不限制开场/推进/重生：openrouter/default",
+      "status": "passed",
+      "durationMs": 4308,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 6,
+      "name": "1024聊天配置不限制开场/推进/重生：custom/openai-chat",
+      "status": "passed",
+      "durationMs": 3300,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 6,
+      "name": "1024聊天配置不限制开场/推进/重生：custom/gemini",
+      "status": "passed",
+      "durationMs": 4182,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 13,
+      "name": "服务商明确输出上限，仅主动重试适配：openai-compatible",
+      "status": "passed",
+      "durationMs": 5663,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 13,
+      "name": "服务商明确输出上限，仅主动重试适配：openai",
+      "status": "passed",
+      "durationMs": 4089,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 13,
+      "name": "服务商明确输出上限，仅主动重试适配：gemini",
+      "status": "passed",
+      "durationMs": 4505,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 20,
+      "name": "上下文窗口与输出上限不混淆；歧义数字不当成能力，只有失败响应才学习",
+      "status": "passed",
+      "durationMs": 3026,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 23,
+      "name": "完整游玩：txt 10段，1024配置，失败恢复及三轮推进 390",
+      "status": "passed",
+      "durationMs": 22166,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 23,
+      "name": "完整游玩：md 100段，1024配置，失败恢复及三轮推进 430",
+      "status": "passed",
+      "durationMs": 32089,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 23,
+      "name": "完整游玩：docx 1000段，1024配置，失败恢复及三轮推进 390",
+      "status": "passed",
+      "durationMs": 41179,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 33,
+      "name": "原文去重不裁自定义设定；独立输入预算不能触发字符前缀截断",
+      "status": "passed",
+      "durationMs": 7745,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-output-budget.spec.ts",
+      "line": 36,
+      "name": "输出能力错误元数据可ZIP恢复，旧错误保持兼容且不迁移数据库",
+      "status": "passed",
+      "durationMs": 11471,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 6,
+      "name": "人称 first 按世界保存，开场及后续请求使用相同设置",
+      "status": "passed",
+      "durationMs": 2165,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 6,
+      "name": "人称 second 按世界保存，开场及后续请求使用相同设置",
+      "status": "passed",
+      "durationMs": 2977,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 6,
+      "name": "人称 third 按世界保存，开场及后续请求使用相同设置",
+      "status": "passed",
+      "durationMs": 2713,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 18,
+      "name": "旧世界及旧草稿默认第二人称，非法字段拒绝，显式默认不增加定义版本",
+      "status": "passed",
+      "durationMs": 3624,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 27,
+      "name": "390px 第五步贴近底部、摘要独立滚动，小说排版与抽屉收起保留正文",
+      "status": "passed",
+      "durationMs": 7840,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 44,
+      "name": "人称及原正文 ZIP 往返 overwrite",
+      "status": "passed",
+      "durationMs": 17400,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-reading-pov.spec.ts",
+      "line": 44,
+      "name": "人称及原正文 ZIP 往返 merge",
+      "status": "passed",
+      "durationMs": 15480,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 4,
+      "name": "合理格式差异保留原文和四项明确标签，不凭顺序伪造选项",
+      "status": "passed",
+      "durationMs": 7937,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 9,
+      "name": "缺失、重复、标签冲突、多个JSON、坏转义及截断不修补或伪造",
+      "status": "passed",
+      "durationMs": 4417,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 14,
+      "name": "实际 openai-compatible 响应块规范化及结构协议，不额外调用模型",
+      "status": "passed",
+      "durationMs": 4876,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 14,
+      "name": "实际 gemini 响应块规范化及结构协议，不额外调用模型",
+      "status": "passed",
+      "durationMs": 4793,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 23,
+      "name": "openai-compatible 格式失败诊断脱敏，旧剧情与行动保留，无自动重试",
+      "status": "passed",
+      "durationMs": 8212,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 23,
+      "name": "gemini 格式失败诊断脱敏，旧剧情与行动保留，无自动重试",
+      "status": "passed",
+      "durationMs": 6291,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-response.spec.ts",
+      "line": 40,
+      "name": "simulator-only state protocol rejects malformed changes without changing normal story mode",
+      "status": "passed",
+      "durationMs": 3708,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 6,
+      "name": "本地恢复 newline 保留正文，只有一次付费请求",
+      "status": "passed",
+      "durationMs": 5099,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 6,
+      "name": "本地恢复 trailing 保留正文，只有一次付费请求",
+      "status": "passed",
+      "durationMs": 4584,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 6,
+      "name": "本地恢复 labelled 保留正文，只有一次付费请求",
+      "status": "passed",
+      "durationMs": 5087,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 6,
+      "name": "本地恢复 map 保留正文，只有一次付费请求",
+      "status": "passed",
+      "durationMs": 3669,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 6,
+      "name": "本地恢复 metadata 保留正文，只有一次付费请求",
+      "status": "passed",
+      "durationMs": 5378,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 6,
+      "name": "本地恢复 plain 保留正文，只有一次付费请求",
+      "status": "passed",
+      "durationMs": 3640,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 19,
+      "name": "不能安全恢复的结构不编造、重复请求或丢失玩家行动，主动重试只推进一次",
+      "status": "passed",
+      "durationMs": 4280,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 29,
+      "name": "完整JSON即使结束标记为length也不丢弃 openai-compatible",
+      "status": "passed",
+      "durationMs": 4016,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 29,
+      "name": "完整JSON即使结束标记为length也不丢弃 gemini",
+      "status": "passed",
+      "durationMs": 3236,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 明确无效密钥覆盖403",
+      "status": "passed",
+      "durationMs": 2938,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 明确权限代码覆盖401",
+      "status": "passed",
+      "durationMs": 3784,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 Gemini密钥原因",
+      "status": "passed",
+      "durationMs": 3266,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 Gemini错误代码优先于Token文案",
+      "status": "passed",
+      "durationMs": 3203,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 Gemini权限状态",
+      "status": "passed",
+      "durationMs": 3656,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 额度",
+      "status": "passed",
+      "durationMs": 4879,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 频率",
+      "status": "passed",
+      "durationMs": 3905,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 拦截",
+      "status": "passed",
+      "durationMs": 2714,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 41,
+      "name": "服务商错误证据分类 未知403不猜",
+      "status": "passed",
+      "durationMs": 2867,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 43,
+      "name": "本地保存失败后same行动重试不串结果",
+      "status": "passed",
+      "durationMs": 3067,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 43,
+      "name": "本地保存失败后different行动重试不串结果",
+      "status": "passed",
+      "durationMs": 2926,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 43,
+      "name": "本地保存失败后changed-history行动重试不串结果",
+      "status": "passed",
+      "durationMs": 3457,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 49,
+      "name": "有效结构中的类型包装可本地恢复；非法状态不能执行或丢失原进度",
+      "status": "passed",
+      "durationMs": 2508,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 51,
+      "name": "回合冲突时迟到响应不覆盖分支；并发点击不重复请求",
+      "status": "passed",
+      "durationMs": 2183,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 53,
+      "name": "重叠的秘密参考不强制人工拆分，不阻断开场或正文",
+      "status": "passed",
+      "durationMs": 2078,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 57,
+      "name": "迟到失败不能清除新租约的本地恢复副本；副本到期不跨回合复用",
+      "status": "passed",
+      "durationMs": 999,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-turn-recovery.spec.ts",
+      "line": 59,
+      "name": "诊断记录异常不能把已成功提交的回合误报成生成失败",
+      "status": "passed",
+      "durationMs": 1566,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-writing-status.spec.ts",
+      "line": 4,
+      "name": "390px 实际阅读卡片状态：等待不假报字数，成功只统计body",
+      "status": "passed",
+      "durationMs": 13703,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-writing-status.spec.ts",
+      "line": 4,
+      "name": "430px 实际阅读卡片状态：等待不假报字数，成功只统计body",
+      "status": "passed",
+      "durationMs": 13551,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "story-writing-status.spec.ts",
+      "line": 32,
+      "name": "真实SSE分块在body完整解析前不假报实时字数；取消不保存候选",
+      "status": "passed",
+      "durationMs": 5537,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 6,
+      "name": "根初始化幂等、共享前缀、不可变编辑、切换恢复、轮数和上下文同一路径",
+      "status": "passed",
+      "durationMs": 4133,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 9,
+      "name": "新回复追加、成功重新生成分支、失败无新分支，历史版本预览无写入",
+      "status": "passed",
+      "durationMs": 7114,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 15,
+      "name": "用户编辑、撤回、删除与新旧快照恢复均保留旧路径，旧快照不推断血缘",
+      "status": "passed",
+      "durationMs": 5118,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 16,
+      "name": "作用域拒绝、清空 epoch 与旧时间线失效、删除好友保留、删除会话级联",
+      "status": "passed",
+      "durationMs": 3612,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 17,
+      "name": "新v9备份包含完整分支与不可变节点，候选往返不写正式库",
+      "status": "passed",
+      "durationMs": 6110,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 18,
+      "name": "旧v5/16表原始备份仍可校验和候选恢复，不伪造时间线",
+      "status": "passed",
+      "durationMs": 5205,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 19,
+      "name": "备份图校验拒绝断链、节点环、祖先环、跨作用域、篡改内容及不一致投影",
+      "status": "passed",
+      "durationMs": 3696,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 20,
+      "name": "随机独立候选库验证真实v5到v10升级：原表逐条保留，仅新增空表",
+      "status": "passed",
+      "durationMs": 2207,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 21,
+      "name": "初始化失败事务回滚且可重试，无半成品节点或当前指针",
+      "status": "passed",
+      "durationMs": 2804,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 22,
+      "name": "分支事务失败保留投影、快照和不可变节点，不留下半个分叉",
+      "status": "passed",
+      "durationMs": 3191,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 23,
+      "name": "父分支继续新未来不污染子分支；清空后迟到生成不能恢复旧节点",
+      "status": "passed",
+      "durationMs": 3230,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 26,
+      "name": "多标签切换与活动请求串行，另一个标签的旧回复不能写入新分支",
+      "status": "passed",
+      "durationMs": 4360,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "timelines.spec.ts",
+      "line": 27,
+      "name": "聊天页面订阅另一标签的时间线切换；过期界面身份不能发送到新分支",
+      "status": "passed",
+      "durationMs": 3917,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "wizard-document-safety.spec.ts",
+      "line": 5,
+      "name": "原文知识元数据按活动分支更新，但不再强制审核台词知情范围或阻断正文",
+      "status": "passed",
+      "durationMs": 4912,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "wizard-document-safety.spec.ts",
+      "line": 16,
+      "name": "非法状态变更、只读字段、过期归档响应均不推进；未请求时不遗留租约",
+      "status": "passed",
+      "durationMs": 5859,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "wizard-document-safety.spec.ts",
+      "line": 22,
+      "name": "快照规范摘要不依赖键顺序，篡改被拒绝；合并副本保持独立可游玩",
+      "status": "passed",
+      "durationMs": 8079,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "wizard-document-safety.spec.ts",
+      "line": 29,
+      "name": "20回合事件仅执行一次，回溯前缀重放正确；玩家已知不随状态关闭而遗忘",
+      "status": "passed",
+      "durationMs": 2869,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "wizard-document-safety.spec.ts",
+      "line": 32,
+      "name": "必要规则保持完整；背景按字节预算选完整引用，不裁原文且明确标注省略",
+      "status": "passed",
+      "durationMs": 2873,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "wizard-document-safety.spec.ts",
+      "line": 35,
+      "name": "加密ZIP包含完整原文件和审核归档，错误密码不修改当前数据库",
+      "status": "passed",
+      "durationMs": 5259,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 6,
+      "name": "官方歌曲链接 https://music.163.com/#/song?id=2163210456",
+      "status": "passed",
+      "durationMs": 56,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 6,
+      "name": "官方歌曲链接 https://music.163.com/song?id=2163210456",
+      "status": "passed",
+      "durationMs": 1,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 6,
+      "name": "官方歌曲链接 http://y.music.163.com/m/song?id=2163210456",
+      "status": "passed",
+      "durationMs": 4,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 7,
+      "name": "歌单、嵌套路径与不安全目标",
+      "status": "passed",
+      "durationMs": 76,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 8,
+      "name": "短链接逐次允许域名，拒绝 SSRF 重定向",
+      "status": "passed",
+      "durationMs": 13,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 9,
+      "name": "跳转循环、缺失跳转及无效操作准确失败",
+      "status": "passed",
+      "durationMs": 15,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 10,
+      "name": "完整歌单ID，不接受仅第一页",
+      "status": "passed",
+      "durationMs": 12,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 11,
+      "name": "批量歌曲保持来源顺序及下架占位，不静默漏歌",
+      "status": "passed",
+      "durationMs": 12,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 12,
+      "name": "受限/会员/试听不会冒充完整音频 {\"url\":null,\"code\":404}",
+      "status": "passed",
+      "durationMs": 11,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 12,
+      "name": "受限/会员/试听不会冒充完整音频 {\"url\":null,\"code\":-110}",
+      "status": "passed",
+      "durationMs": 1,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 12,
+      "name": "受限/会员/试听不会冒充完整音频 {\"url\":\"http://m701.music.126.net/a.mp3\",\"code\":200,\"freeTrialInfo\":{\"start\":0,\"end\":30}}",
+      "status": "passed",
+      "durationMs": 1,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 13,
+      "name": "按需音频及到期时间，绝不请求其它歌曲",
+      "status": "passed",
+      "durationMs": 5,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 14,
+      "name": "上游异常及畸形返回与版权失败区分",
+      "status": "passed",
+      "durationMs": 2,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 17,
+      "name": "同源代理拒绝跨站及写入请求，不发上游请求",
+      "status": "passed",
+      "durationMs": 2,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-api.spec.ts",
+      "line": 18,
+      "name": "请求速率受限，不能作为无界通用代理",
+      "status": "passed",
+      "durationMs": 4,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 9,
+      "name": "完整导入与分页 100",
+      "status": "passed",
+      "durationMs": 9517,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 9,
+      "name": "完整导入与分页 500",
+      "status": "passed",
+      "durationMs": 6413,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 9,
+      "name": "完整导入与分页 1000",
+      "status": "passed",
+      "durationMs": 5244,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 10,
+      "name": "分享文案与短链接、单曲导入、重复歌单更新不重复歌曲",
+      "status": "passed",
+      "durationMs": 3235,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 11,
+      "name": "导入失败不替换旧数据，取消与重复点击安全",
+      "status": "passed",
+      "durationMs": 3868,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 12,
+      "name": "真实媒体元素播放、暂停、拖动、切歌、跨页面不卸载与刷新不自动播放",
+      "status": "passed",
+      "durationMs": 5209,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 13,
+      "name": "受限歌曲清晰提示，失败后可重试且不提前解析所有歌曲音频",
+      "status": "passed",
+      "durationMs": 2369,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 14,
+      "name": "全部播放模式、单曲循环与最后一首停止",
+      "status": "passed",
+      "durationMs": 1250,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 15,
+      "name": "iPhone 视口布局和删除管理 390",
+      "status": "passed",
+      "durationMs": 4000,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 15,
+      "name": "iPhone 视口布局和删除管理 430",
+      "status": "passed",
+      "durationMs": 3624,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 16,
+      "name": "音乐数据复用旧表的 ZIP 隔离库恢复，不更改 schema",
+      "status": "passed",
+      "durationMs": 2497,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 17,
+      "name": "单一全局音频、系统媒体信息、保活不会抢音乐源",
+      "status": "passed",
+      "durationMs": 1984,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 18,
+      "name": "播放状态持久化模式、进度、队列，恢复不自动播放",
+      "status": "passed",
+      "durationMs": 3461,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 19,
+      "name": "到期媒体只自动刷新一次，持续失败停止，不循环请求",
+      "status": "passed",
+      "durationMs": 2358,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 20,
+      "name": "取消进行中的导入不提交半个歌单，可安全重新导入",
+      "status": "passed",
+      "durationMs": 1552,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 21,
+      "name": "快速切歌不让迟到地址覆盖新歌曲，也不重复构造音频",
+      "status": "passed",
+      "durationMs": 2213,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 22,
+      "name": "用户暂停后迟到的到期错误不能重启音乐或发起请求",
+      "status": "passed",
+      "durationMs": 2151,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 23,
+      "name": "自然结束停止，单曲循环复用仍有效地址",
+      "status": "passed",
+      "durationMs": 2571,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 24,
+      "name": "失效音频只重取失败歌曲，新地址可继续播放",
+      "status": "passed",
+      "durationMs": 2167,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 25,
+      "name": "会员/版权无权限提示保留歌曲，用户可选择其它歌曲",
+      "status": "passed",
+      "durationMs": 2044,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 26,
+      "name": "并发导入互斥，重复操作不重复请求或写入",
+      "status": "passed",
+      "durationMs": 828,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 27,
+      "name": "连续拖动进度不会逐帧写库，最终进度完整保存",
+      "status": "passed",
+      "durationMs": 1906,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-music.spec.ts",
+      "line": 28,
+      "name": "加载中可暂停，迟到播放地址不会自动开播",
+      "status": "passed",
+      "durationMs": 2077,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 13,
+      "name": "双向回收及完整历史、气泡CSS和输入 100",
+      "status": "passed",
+      "durationMs": 4151,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 13,
+      "name": "双向回收及完整历史、气泡CSS和输入 1000",
+      "status": "passed",
+      "durationMs": 6188,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 13,
+      "name": "双向回收及完整历史、气泡CSS和输入 5000",
+      "status": "passed",
+      "durationMs": 23536,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 13,
+      "name": "双向回收及完整历史、气泡CSS和输入 10000",
+      "status": "passed",
+      "durationMs": 44117,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 17,
+      "name": "元数据变化不重读历史，节点篡改及事务回滚不会被缓存掩盖",
+      "status": "passed",
+      "durationMs": 1578,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 21,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 100",
+      "status": "passed",
+      "durationMs": 2280,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 21,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 1000",
+      "status": "passed",
+      "durationMs": 3309,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 21,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 5000",
+      "status": "passed",
+      "durationMs": 9214,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 21,
+      "name": "历史旧引用、复杂CSS、编辑删除与分支返回 10000",
+      "status": "passed",
+      "durationMs": 14957,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 38,
+      "name": "历史窗口前方删除不跳动，新增回复版本不漏刷新；跨事务修改不能复用完整性证明",
+      "status": "passed",
+      "durationMs": 1787,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 51,
+      "name": "短聊天原生滚动后新增消息仍保留明确的引用阅读意图",
+      "status": "passed",
+      "durationMs": 1627,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "chat-history-window.spec.ts",
+      "line": 62,
+      "name": "引用阅读后延迟的原生滚动不能回收目标，真实滚动后恢复回收",
+      "status": "passed",
+      "durationMs": 2012,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    },
+    {
+      "file": "netease-chat-performance.spec.ts",
+      "line": 4,
+      "name": "5000条聊天：音乐进度不重绘气泡且输入正常",
+      "status": "passed",
+      "durationMs": 4729,
+      "errorHeading": "",
+      "errorExcerpt": ""
+    }
+  ],
+  "unverified": [
+    "physical iPhone Safari/standalone PWA",
+    "real positive 163cn.tv short link",
+    "QQ/WeChat bound-account background load",
+    "remote Vercel function NetEase connectivity pending Preview verification"
+  ],
+  "paidLlmCalls": 0,
+  "databaseVersion": 10,
+  "databaseMigration": "none; optional music fields in namespaced themes records",
+  "interruptedRuns": "Initial browser missing; exploratory stopped runs and one environment-interrupted history run are excluded from unique final counts."
+}

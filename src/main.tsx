@@ -29,7 +29,8 @@ import { Worlds } from "./Worlds";
 import { SpaceRoot } from "./SpaceSelection";
 import { useSpaces } from "./spaces";
 import { ApiSettings } from "./ApiSettings";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, lazy, Suspense } from "react";
+const MusicApp=lazy(()=>import("./music/MusicApp").then(m=>({default:m.MusicApp})));
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
@@ -587,6 +588,8 @@ function App() {
                 <IdentityEditor key={space?.spaceId || "daily"} spaceId={space?.spaceId || "daily"}/>
               ) : s.activeApp === "聊天" || s.activeApp === "世界聊天" ? (
                 <Chat worldId={space?.worldId} />
+              ) : s.activeApp === "音乐" ? (
+                <Suspense fallback={<p>正在打开音乐…</p>}><MusicApp/></Suspense>
               ) : s.activeApp === "忍一下嘛" ? (
                 <PhasePlayApp onBack={phoneNavigation.back}/>
               ) : s.activeApp === "世界书 / Lorebook" ? (
