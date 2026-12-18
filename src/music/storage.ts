@@ -1,0 +1,9 @@
+import {db} from '../store';
+import {emptyPlayback,type MusicRecord,type Playlist,type Track,type Playback} from './types';
+const prefix='netease-music:';
+const row=(id:string,music:MusicRecord)=>({id:prefix+id,color:'#8995a3',font:'sans',iconStyle:'rounded' as const,opacity:.36,blur:18,music});
+export async function readLibrary(){const rows=await db.themes.where(':id').startsWith(prefix).toArray();const tracks:Track[]=[],playlists:Playlist[]=[];let playback=emptyPlayback();for(const r of rows){const m=r.music;if(m?.kind==='track')tracks.push(m.value);if(m?.kind==='playlist')playlists.push(m.value);if(m?.kind==='state')playback={...playback,...m.value};}return {tracks,playlists,playback};}
+export async function saveImport(tracks:Track[],playlist?:Playlist){await db.transaction('rw',db.themes,async()=>{await db.themes.bulkPut(tracks.map(t=>row('track:'+t.id,{kind:'track',value:t})));if(playlist)await db.themes.put(row('playlist:'+playlist.id,{kind:'playlist',value:playlist}));});}
+export const savePlayback=(value:Playback)=>db.themes.put(row('state',{kind:'state',value}));
+export async function deletePlaylist(id:string){await db.themes.delete(prefix+'playlist:'+id);}
+export async function deleteTrack(id:string){await db.transaction('rw',db.themes,async()=>{await db.themes.delete(prefix+'track:'+id);for(const r of await db.themes.where(':id').startsWith(prefix+'playlist:').toArray()){if(r.music?.kind==='playlist'){const p=r.music.value;r.music={kind:'playlist',value:{...p,trackIds:p.trackIds.filter(t=>t!==id)}};await db.themes.put(r);}}const s=await db.themes.get(prefix+'state');if(s?.music?.kind==='state'){s.music.value.queue=s.music.value.queue.filter(t=>t!==id);if(s.music.value.currentId===id){s.music.value.currentId=null;s.music.value.position=0;}await db.themes.put(s);}});}

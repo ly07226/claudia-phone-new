@@ -21,6 +21,11 @@ function silentWav():string {
  return 'data:audio/wav;base64,'+btoa(binary);
 }
 let media:HTMLAudioElement|undefined;
+let musicOwnsAudio=false;
+/** Music borrows the existing global element; background silence must never replace its source. */
+export function claimMusicAudio(){musicOwnsAudio=true;publish({playing:false,error:""});const audio=player();audio.pause();audio.loop=false;return audio;}
+export function releaseMusicAudio(){musicOwnsAudio=false;const audio=player();audio.pause();audio.src=silentWav();audio.loop=true;if(readEnabled())void audio.play().catch(()=>{});}
+export function ownsMusicAudio(){return musicOwnsAudio;}
 function player():HTMLAudioElement {
  if(!media){media=new Audio(silentWav());media.loop=true;media.preload='auto';media.volume=1;
   media.setAttribute('playsinline','');}
@@ -40,9 +45,9 @@ export function initializeAudioKeepAlive(){
  if(initialized)return;
  initialized=true;
  const audio=player();
- const sync=()=>publish({playing:!audio.paused&&!audio.ended});
+ const sync=()=>{if(!musicOwnsAudio)publish({playing:!audio.paused&&!audio.ended});};
  const resume=()=>{
-  if(!readEnabled()||!audio.paused)return;
+  if(musicOwnsAudio||!readEnabled()||!audio.paused)return;
   if(pending)return;
   const token=++operation;pending=true;
   void audio.play().then(()=>{if(token===operation)publish({enabled:true,playing:true,error:''});}).catch(()=>{if(token===operation)publish({playing:false,error:'系统中断了播放，请在设置中手动恢复。'});}).finally(()=>{if(token===operation)pending=false;});
@@ -50,7 +55,7 @@ export function initializeAudioKeepAlive(){
  audio.addEventListener('play',sync);
  audio.addEventListener('pause',sync);
  audio.addEventListener('ended',sync);
- audio.addEventListener('error',()=>publish({playing:false,error:'音频播放失败，请重新开启。'}));
+ audio.addEventListener('error',()=>{if(!musicOwnsAudio)publish({playing:false,error:'音频播放失败，请重新开启。'});});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resume();});
  window.addEventListener('pageshow',resume);
  // On a fresh page load, autoplay may be blocked. A user gesture can restore it.
@@ -67,6 +72,7 @@ export function AudioKeepAliveSettings(){
  async function toggle(){
   initializeAudioKeepAlive();
   const audio=player();
+  if(musicOwnsAudio){const enabled=!readEnabled();try{if(enabled)localStorage.setItem(STORAGE_KEY,'true');else localStorage.removeItem(STORAGE_KEY);}catch{}publish({enabled,playing:false,error:'音乐播放期间不运行静音音频。'});return;}
   if(pending)return;
   if(readEnabled()){
    ++operation;
