@@ -63,6 +63,7 @@ export interface DesktopItem {
   icon?: string;
 }
 export interface Theme {
+  music?: import("./music/types").MusicRecord;
   stickers?: import('./stickerLibrary').Sticker[];
   magnetTaxonomy?: import('./memoryMagnetTagger').TagTaxonomy;
   chatMessageBanners?: boolean;
