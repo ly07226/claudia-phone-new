@@ -24,7 +24,10 @@ export function useChatHistoryWindow(messages:Message[],ref:RefObject<HTMLDivEle
  function onScroll(){if(frame.current)return;frame.current=requestAnimationFrame(()=>{frame.current=0;const el=ref.current;if(!el||navigating.current||readingAnchor?.current)return;const state=current.current;const first=state.layout.indexAt(el.scrollTop),last=state.layout.indexAt(el.scrollTop+el.clientHeight);if(first<state.start+10&&state.start>0||last>state.end-10&&state.end<state.layout.ids.length)choose(first-overscan);});}
  useLayoutEffect(()=>{
   const el=ref.current;if(!el)return;measure();
-  if(anchor.current){const saved=anchor.current;const row=rows().find(r=>idOf(r)===saved.id);if(row&&!navigating.current)el.scrollTop+=row.getBoundingClientRect().top-el.getBoundingClientRect().top-saved.top;else if(navigating.current)el.scrollTop=layout.offset(start);anchor.current=null;}
+  // Tail-follow (including the chat-open latch) owns the position: anchor
+  // adjustment would pin the previously visible old row and fight the
+  // scroll-to-bottom. Anchoring only applies while reading history.
+  if(anchor.current){const saved=anchor.current;const row=rows().find(r=>idOf(r)===saved.id);if(row&&!navigating.current&&!follow.current)el.scrollTop+=row.getBoundingClientRect().top-el.getBoundingClientRect().top-saved.top;else if(navigating.current)el.scrollTop=layout.offset(start);anchor.current=null;}
   navigating.current=false;previousLayout.current=layout;
   // Keep state in agreement with data growth/deletions without growing the DOM.
   if(range.scope!==scope||range.start!==start)setRange({scope,start});

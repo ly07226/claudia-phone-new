@@ -933,6 +933,10 @@ textarea {
   max-height: 45dvh;
   overflow: auto;
   overscroll-behavior: contain;
+  /* The app manages scroll position itself (tail-follow, open latch,
+     history-window anchoring); browser scroll anchoring would pin old
+     rows during the staged open paint. */
+  overflow-anchor: none;
   padding: 8px 0;
 }
 .chat-bubble {
