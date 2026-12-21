@@ -178,6 +178,12 @@ export function Chat({ worldId }: { worldId?: string }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(()=>observeComposerDebug(),[]);
   const followBottom = useRef(true);
+  // Open latch: from the tap until the open refresh settles, every staged
+  // paint (cached prefix, newest 12, newest 36) lands at the bottom.
+  // Scroll events fired by those layout changes must not cancel the
+  // intent; only a real user gesture (wheel/touchmove) or explicit
+  // navigation away from the tail (which clears followBottom) does.
+  const openScrollPending = useRef(false);
   const readingAnchor=useRef<string|null>(null);
   const [bottomPanel,setBottomPanel]=useState<ChatBottomPanel>("none");
   const onBubbleReveal=useCallback(()=>{if(followBottom.current && historyRef.current)historyRef.current.scrollTop=historyRef.current.scrollHeight;},[]);
@@ -485,7 +491,12 @@ export function Chat({ worldId }: { worldId?: string }) {
     else displayRows=[...rows,optimistic];
    }
    appliedSnapshot.current={key,revision,rows};
-   if(previous?.rows!==rows||displayRows!==rows){historyWindow.beforeChange();preserveTop.current=null;if(scroll&&followBottom.current)scrollRequested.current=true;setMessages(displayRows);}
+   if(previous?.rows!==rows||displayRows!==rows){historyWindow.beforeChange();preserveTop.current=null;setMessages(displayRows);}
+   // Scroll intent must survive a coalesced refresh whose rows are
+   // unchanged (key+revision early return after an earlier scroll=false
+   // round already painted): request it for the next paint and, since
+   // the DOM already shows these rows, apply it now as well.
+   if(scroll&&followBottom.current){scrollRequested.current=true;const el=historyRef.current;if(el)el.scrollTop=el.scrollHeight;}
    // A coalesced refresh may cancel an older quote read. Keep the latest
    // reading intent until its source is loaded, even when only metadata changed.
    const pendingAnchor=pendingQuoteJump.current,anchorId=pendingAnchor?.id??readingAnchor.current;
@@ -537,8 +548,16 @@ export function Chat({ worldId }: { worldId?: string }) {
   useLayoutEffect(() => {
     const history = historyRef.current;
     if (!history) return;
-    if (scrollRequested.current) {
+    if (openScrollPending.current && followBottom.current) {
+      // Open latch: each staged paint lands at the bottom. Explicit
+      // navigation (quote jump, menu) clears followBottom and wins.
       history.scrollTop = history.scrollHeight;
+      scrollRequested.current = false;
+    } else if (scrollRequested.current) {
+      // Honor a pending request only while tail-follow intent is alive;
+      // a leftover from a coalesced refresh must not yank the user back
+      // after they scrolled up to read.
+      if (followBottom.current) history.scrollTop = history.scrollHeight;
       scrollRequested.current = false;
     } else if (preserveTop.current !== null) {
       history.scrollTop = preserveTop.current;
@@ -561,12 +580,21 @@ export function Chat({ worldId }: { worldId?: string }) {
       if (navigation === taskSequence.current) {
         setOpeningChat(false);
         openingChatRef.current = false;
+        openScrollPending.current = false;
       }
       releaseGate();
     };
     setOpeningChat(true);
     openingChatRef.current=true;
     lastHistoryScrollTop.current=null;
+    // Latch the scroll-to-bottom intent for the whole staged open and
+    // drop scroll state left over from the previous conversation: a
+    // followBottom=false from reading history elsewhere must not leak
+    // into this open.
+    openScrollPending.current=true;
+    followBottom.current=true;
+    scrollRequested.current=false;
+    preserveTop.current=null;
     setError("");
     appliedSnapshot.current=null;
     displayHasMore.current=false;
@@ -794,6 +822,7 @@ export function Chat({ worldId }: { worldId?: string }) {
   function leaveConversation() {
     setOpeningChat(false);
     openingChatRef.current=false;
+    openScrollPending.current=false;
     appliedSnapshot.current=null;
     pendingOptimistic.current=null;
     pendingQuoteJump.current=null;
@@ -938,12 +967,20 @@ export function Chat({ worldId }: { worldId?: string }) {
             ref={historyRef}
             className="chat-history"
             aria-label="当前会话消息"
-            onWheel={()=>{readingAnchor.current=null;}}
-            onTouchMove={()=>{readingAnchor.current=null;}}
+            onWheel={()=>{readingAnchor.current=null;openScrollPending.current=false;}}
+            onTouchMove={()=>{readingAnchor.current=null;openScrollPending.current=false;}}
             onScroll={(e) => {
               const el = e.currentTarget;
-              followBottom.current =
-                !readingAnchor.current && el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+              // While the open latch holds, scroll events come from the
+              // staged paints themselves; recomputing followBottom from
+              // them would cancel the scroll-to-bottom intent before the
+              // final paint. A real gesture clears the latch first (see
+              // onWheel/onTouchMove), so user scrolling still wins.
+              if (!openScrollPending.current) {
+                followBottom.current =
+                  !readingAnchor.current && el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+                if (!followBottom.current) scrollRequested.current = false;
+              }
               historyWindow.onScroll();
               const previousTop=lastHistoryScrollTop.current;
               const scrollingUp=previousTop!==null && el.scrollTop<previousTop-2;
@@ -951,7 +988,7 @@ export function Chat({ worldId }: { worldId?: string }) {
               // Prefetch roughly two screens before the top, but only on real
               // upward movement: initial mount and scroll anchoring must not
               // cascade through the entire history.
-              if(scrollingUp && el.scrollTop < Math.max(320, el.clientHeight * 1.75) &&
+              if(!openScrollPending.current && scrollingUp && el.scrollTop < Math.max(320, el.clientHeight * 1.75) &&
                  displayHasMore.current && !displayPaging.current) {
                 void loadOlderDisplayMessages();
               }
